@@ -11,112 +11,112 @@ TO-DO LIST:
 
 <!doctype html>
 <html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-		<link rel="icon" href="/favicon.ico" />
-		<title>Dashboard</title>
-		<link href="/style.css" rel="stylesheet" />
-		<link
-			href="https://cesium.com/downloads/cesiumjs/releases/1.141/Build/Cesium/Widgets/widgets.css"
-			rel="stylesheet"
-		/>
-	</head>
-	<body>
-		<div class="visible" id="alt-text">
-			<h1>ESP32 Web Server</h1>
-			<p>Telemetry analysis</p>
-			<span class="loader"></span>
-		</div>
-		<div class="dashboard-container hidden">
-			<header>
-				<div class="logo-area" title="abbreviated EFTS">
-					<h1>ESP32 FC TELEMETRY SYSTEM</h1>
-				</div>
-				<nav>
-					<a href="#earth" class="nav-card active">
-						<svg viewBox="0 0 24 24">
-							<circle cx="12" cy="12" r="10" />
-							<path
-								d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"
-							/>
-						</svg>
-						<span>Earth Viewer</span>
-					</a>
-					<a href="#console" class="nav-card">
-						<svg viewBox="0 0 24 24">
-							<polyline points="4 17 10 11 4 5" />
-							<line x1="12" y1="19" x2="20" y2="19" />
-						</svg>
-						<span>Console</span>
-					</a>
-					<a href="#graphs" class="nav-card">
-						<svg viewBox="0 0 24 24">
-							<line x1="18" y1="20" x2="18" y2="10" />
-							<line x1="12" y1="20" x2="12" y2="4" />
-							<line x1="6" y1="20" x2="6" y2="14" />
-						</svg>
-						<span>Graphs</span>
-					</a>
-				</nav>
-			</header>
-			<main class="main-container text-muted">
-				<div class="card" id="card-map-view">
-					<img class="card-icon no-select-box" id="map-icon" src="/img/map.svg" role="img" alt="A quadcopter icon"></img>
-					<div class="card-title card-title-color">Vehicle Tracking Map</div><hr />
-					<div id="cesium-container" class="spa-view cc-minimized"></div>
-				</div>
-				<div class="card" id="card-system-status">
-					<img class="card-icon no-select-box" id="wifi-icon" src="/img/wifi.svg" role="img" alt="A WiFi icon"></img>
-					<div class="card-title card-title-color">System Status</div><hr />
-					<div class="ts-status-text-container flex-container flex-end">
-						<div class="ts-status-text online">ONLINE</div>
-						<p>for about 10 minutes</p>
-						<p class="flex-item-end">Signal strength: Poor • RSSI: -90 dBm</p>
-					</div>
-					<p class="card-title">Active user pool(<a id="user-pool-count">3</a>):</p>
-					<div id="user-pool">
-						<ul class="flex-container flex-spaced-around">
-							<li>172.0.0.1 (10 mins ago)</li>
-							<li>172.0.0.2 (3 mins ago)</li>
-							<li>172.0.0.3 (1 second ago)</li>
-						</ul>
-					</div>
-				</div>
-				<div class="card" id="card-resource-stats">
-					<img class="card-icon no-select-box" id="stats-icon" src="/img/stats.svg" role="img" alt="A CPU icon"></img>
-					<div class="card-title card-title-color">Onboard Resource Monitor</div><hr />
-				</div>
-			</main>
-		</div>
-		<!-- <div id="cesium-container" class="spa-view fullscreen"></div> -->
-		<div id="console-container" class="spa-view fullscreen">
-			<div class="std-stream-output flex-container">
-				<p class="std-stream-line">
-					[*] Network information for Bbox-31CF9E36
-				</p>
-				<p class="std-stream-line">[+] HTTP Async Server online!</p>
-				<p class="std-stream-line">[+] HTTP Async Server online!</p>
-				<p class="std-stream-line">[+] HTTP Async Server online!</p>
-				<p class="std-stream-line">[+] HTTP Async Server online!</p>
-				<p class="std-stream-line">[+] HTTP Async Server online!</p>
-				<p class="std-stream-line">[+] HTTP Async Server online!</p>
-			</div>
-			<div class="std-stream-input-wrapper flex-container">
-				<span class="std-stream-line">&gt;</span>
-				<span
-					class="std-stream-line std-stream-input"
-					contenteditable="true"
-					role="textbox"
-					spellcheck="false"
-					placeholder="type your command..."
-				></span>
-			</div>
-		</div>
-		<div id="graphs-container" class="spa-view"></div>
-		<!-- <canvas id="myChart" style="width: 100%; max-width: 600px"></canvas> -->
-		<!-- <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0"></script> -->
-		<script src="https://cesium.com/downloads/cesiumjs/releases/1.141/Build/Cesium/Cesium.js"></script>
-		<script type="module" src="/app.js?v=7"></script>
-	</body>
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="/favicon.ico" />
+    <title>Dashboard</title>
+    <link href="/style.css" rel="stylesheet" />
+    <link href="https://cesium.com/downloads/cesiumjs/releases/1.141/Build/Cesium/Widgets/widgets.css"
+        rel="stylesheet" />
+</head>
+
+<body>
+    <div class="visible" id="alt-text">
+        <h1>ESP32 Web Server</h1>
+        <p>Telemetry analysis</p>
+        <span class="loader"></span>
+    </div>
+    <div id="dashboard-container" class="flex-container spa-view">
+        <header>
+            <div class="logo-area" title="abbreviated EFTS">
+                <h1>ESP32 FC TELEMETRY SYSTEM</h1>
+            </div>
+            <nav>
+                <a href="#earth" class="nav-card active">
+                    <svg viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="10" />
+                        <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20" />
+                    </svg>
+                    <span>Earth Viewer</span>
+                </a>
+                <a href="#console" class="nav-card">
+                    <svg viewBox="0 0 24 24">
+                        <polyline points="4 17 10 11 4 5" />
+                        <line x1="12" y1="19" x2="20" y2="19" />
+                    </svg>
+                    <span>Console</span>
+                </a>
+                <a href="#graphs" class="nav-card">
+                    <svg viewBox="0 0 24 24">
+                        <line x1="18" y1="20" x2="18" y2="10" />
+                        <line x1="12" y1="20" x2="12" y2="4" />
+                        <line x1="6" y1="20" x2="6" y2="14" />
+                    </svg>
+                    <span>Graphs</span>
+                </a>
+            </nav>
+        </header>
+        <main class="main-container text-muted">
+            <div class="card" id="card-map-view">
+                <img class="card-icon no-select-box" id="map-icon" src="/img/map.svg" role="img"
+                    alt="A quadcopter icon"></img>
+                <div class="card-title card-title-color">Vehicle Tracking Map</div>
+                <hr />
+                <div id="cesium-container" class="spa-view cc-minimized"></div>
+            </div>
+            <div class="card" id="card-system-status">
+                <img class="card-icon no-select-box" id="wifi-icon" src="/img/wifi.svg" role="img"
+                    alt="A WiFi icon"></img>
+                <div class="card-title card-title-color">System Status</div>
+                <hr />
+                <div class="ts-status-text-container flex-container flex-end">
+                    <div class="ts-status-text online">ONLINE</div>
+                    <p>for about 10 minutes</p>
+                    <p class="flex-item-end">Signal strength: Poor • RSSI: -90 dBm</p>
+                </div>
+                <p class="card-title">Active user pool(<a id="user-pool-count">3</a>):</p>
+                <div id="user-pool">
+                    <ul class="flex-container flex-spaced-around">
+                        <li>172.0.0.1 (10 mins ago)</li>
+                        <li>172.0.0.2 (3 mins ago)</li>
+                        <li>172.0.0.3 (1 second ago)</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="card" id="card-resource-stats">
+                <img class="card-icon no-select-box" id="stats-icon" src="/img/stats.svg" role="img"
+                    alt="A CPU icon"></img>
+                <div class="card-title card-title-color">Onboard Resource Monitor</div>
+                <hr />
+            </div>
+        </main>
+    </div>
+    <!-- <div id="cesium-container" class="spa-view fullscreen"></div> -->
+    <div id="console-container" class="flex-container spa-view crt-filter">
+        <div class="std-stream-output flex-container scroll-hidden">
+            <p class="std-stream-line">
+                [*] Network information for Bbox-31CF9E36
+            </p>
+            <p class="std-stream-line">[+] HTTP Async Server online!</p>
+            <p class="std-stream-line">[+] HTTP Async Server online!</p>
+            <p class="std-stream-line">[+] HTTP Async Server online!</p>
+            <p class="std-stream-line">[+] HTTP Async Server online!</p>
+            <p class="std-stream-line">[+] HTTP Async Server online!</p>
+            <p class="std-stream-line">[+] HTTP Async Server online!</p>
+        </div>
+        <div class="std-stream-input-wrapper flex-container">
+            <span class="std-stream-line">&gt;</span>
+            <span class="std-stream-line std-stream-input" contenteditable="true" role="textbox" spellcheck="false"
+                placeholder="type your command..."></span>
+        </div>
+    </div>
+    <div id="graphs-container" class="flex-container spa-view"></div>
+    <!-- <canvas id="myChart" style="width: 100%; max-width: 600px"></canvas> -->
+    <!-- <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0"></script> -->
+    <script src="https://cesium.com/downloads/cesiumjs/releases/1.141/Build/Cesium/Cesium.js"></script>
+    <script type="module" src="/app.js?v=7"></script>
+</body>
+
 </html>

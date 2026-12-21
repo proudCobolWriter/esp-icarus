@@ -1,4 +1,4 @@
-const dc = document.getElementsByClassName("dashboard-container").item(0);
+const dc = document.getElementById("dashboard-container");
 const at = document.getElementById("alt-text");
 
 window.addEventListener("hashchange", handleClientSideRouting);
@@ -21,6 +21,8 @@ if (document.location.hash === "") dc.classList.remove("hidden");
 
 const ws = new Socket();
 const lm = new LogManager();
+
+lm.setupEvents();
 
 String.prototype.capitalize = function () {
 	if (!this) return "";
@@ -49,19 +51,16 @@ function generateFlightPath(flightData) {
 					<b>Epoch (UNIX time):</b> ${Math.floor(dateOfOverflight.getTime() / 1000)}<br>
 					<b>Date:</b> ${dateOfOverflight.toLocaleDateString(undefined, options).capitalize()}
 				</p>`,
-			// position: Cesium.Cartesian3.fromDegrees(
-			//	dataPoint.longitude,
-			//	dataPoint.latitude,
-			//	dataPoint.height,
-			//),
 			position: Cesium.Cartesian3.fromDegrees(
 				dataPoint.longitude,
 				dataPoint.latitude,
+				dataPoint.height, // height above ellipsoid
 			),
 			point: {
 				pixelSize: 10,
 				color: Cesium.Color.fromRandom(),
-				heightReference: Cesium.HeightReference.CLAMP_TO_GROUND,
+				heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND,
+				// heightReference: Cesium.HeightReference.CLAMP_TO_GROUND,
 			},
 		});
 	}
@@ -117,7 +116,11 @@ ws.callback = (type, obj) => {
 function handleClientSideRouting(firstConnection = false) {
 	let currentHash = window.location.hash;
 
-	if (currentHash === "") return;
+	if (currentHash === "") {
+		window.location.hash = "#dashboard";
+		return;
+	}
+
 	if (currentHash === "#earth") currentHash = "#cesium";
 
 	const targetViewId = currentHash.replace("#", "") + "-container";

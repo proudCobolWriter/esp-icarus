@@ -12,8 +12,6 @@ class Socket {
 	callback = null;
 
 	constructor(ip = window.location.hostname) {
-		console.log("test interval: ", this.interval);
-
 		this.gateway = `ws://${ip}/ws`;
 		this.initWebSocket();
 	}

@@ -318,6 +318,9 @@ void initRouteHandling() {
 			AsyncWebServerResponse *response = request->beginResponse(LittleFS, indexPath, "text/html");
 
 			if (response != nullptr) {
+				// uncomment the following if the actual files are gzipped (which you may agree is useful on MCUs like the ESP32)
+				// response->addHeader("Content-Encoding", "gzip");
+				response->addHeader("Content-Type", "text/html");
 				response->addHeader("Cache-Control", "no-cache, no-store, must-revalidate");
 				request->send(response);
 				return;

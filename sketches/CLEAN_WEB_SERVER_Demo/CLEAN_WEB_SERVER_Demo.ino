@@ -26,6 +26,8 @@
 #define SDA_GPIO_PIN 21
 #define SCL_GPIO_PIN 22
 
+#define PRODUCTION_DASHBOARD false
+
 // CONSTANTS
 
 const char *filesDir = "/serve/";
@@ -333,7 +335,7 @@ void initRouteHandling() {
 				// uncomment the following if the actual files are gzipped (which you may agree is useful on MCUs like the ESP32)
 				// response->addHeader("Content-Encoding", "gzip");
 				response->addHeader("Content-Type", "text/html");
-				response->addHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+				response->addHeader("Cache-Control", "no-cache");
 				request->send(response);
 				return;
 			} else {
@@ -347,7 +349,7 @@ void initRouteHandling() {
 	});
 
 	AsyncStaticWebHandler &handler = server.serveStatic("/", LittleFS, filesDir);
-	handler.setCacheControl("public, max-age=31536000"); // year round cache rotation
+	handler.setCacheControl(PRODUCTION_DASHBOARD ? "public, max-age=31536000" : "no-store"); // year round cache rotation if it's production
 	handler.setDefaultFile("");
 
 	server.onNotFound([](AsyncWebServerRequest *request) {

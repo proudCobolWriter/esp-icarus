@@ -43,6 +43,7 @@ if (viewer.infoBox && viewer.infoBox.frame) {
 viewer.scene.globe.enableLighting = true;
 viewer.clock.shouldAnimate = true;
 
+viewer.scene.requestRenderMode = true;
 viewer.scene.highDynamicRange = true;
 viewer.scene.postProcessStages.fxaa.enabled = true;
 viewer.scene.backgroundColor = Cesium.Color.BLACK;
@@ -244,6 +245,12 @@ viewer.scene.postRender.addEventListener(function onFirstRender() {
 	container.style.visibility = "visible";
 	viewer.scene.postRender.removeEventListener(onFirstRender);
 	console.log("First frame fully drawn.");
+});
+
+document.addEventListener("visibilitychange", () => {
+	if (document.hidden) {
+		console.log("Tab out detected");
+	}
 });
 
 export function then(resolve) {

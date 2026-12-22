@@ -350,7 +350,6 @@ void initRouteHandling() {
 
 	AsyncStaticWebHandler &handler = server.serveStatic("/", LittleFS, filesDir);
 	handler.setCacheControl(PRODUCTION_DASHBOARD ? "public, max-age=31536000" : "no-store"); // year round cache rotation if it's production
-	handler.setDefaultFile("");
 
 	server.onNotFound([](AsyncWebServerRequest *request) {
 		if (request->method() == HTTP_OPTIONS) {

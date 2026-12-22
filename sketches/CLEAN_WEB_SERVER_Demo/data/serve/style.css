@@ -564,15 +564,14 @@ main {
     background: repeating-linear-gradient(0deg,
             transparent,
             transparent 2px,
-            rgba(0, 0, 0, 0.25) 2px,
-            rgba(0, 0, 0, 0.25) 4px);
+            rgba(50, 50, 50, 0.25) 2px,
+            rgba(100, 100, 100, 0.25) 4px);
     pointer-events: none;
     z-index: 10;
     animation: crt-scanline-flicker 0.08s steps(2) infinite;
 }
 
 @keyframes crt-scanline-flicker {
-
     0%,
     100% {
         opacity: 1;

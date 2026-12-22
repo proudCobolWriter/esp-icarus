@@ -1,4 +1,5 @@
 .theia/
 build/
+libraries/
 Secrets.h
 Secrets.old.h

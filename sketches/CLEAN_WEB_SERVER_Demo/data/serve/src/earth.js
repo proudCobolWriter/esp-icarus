@@ -250,6 +250,9 @@ viewer.scene.postRender.addEventListener(function onFirstRender() {
 document.addEventListener("visibilitychange", () => {
 	if (document.hidden) {
 		console.log("Tab out detected");
+	} else {
+		console.log("Welcome back");
+		viewer.scene.requestRender();
 	}
 });
 

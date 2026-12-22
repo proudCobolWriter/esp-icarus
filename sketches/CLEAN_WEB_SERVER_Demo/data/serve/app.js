@@ -17,7 +17,6 @@ const [Viewer, Socket, LogManager] = await Promise.all([
 ]);
 
 at.classList.add("hidden");
-if (document.location.hash === "") dc.classList.remove("hidden");
 
 const ws = new Socket();
 const lm = new LogManager();
@@ -114,11 +113,11 @@ ws.callback = (type, obj) => {
 };
 
 function handleClientSideRouting(firstConnection = false) {
-	let currentHash = window.location.hash;
+	const currentHash = window.location.hash;
 
 	if (currentHash === "") {
-		window.location.hash = "#dashboard";
-		return;
+		currentHash = "#dashboard";
+		window.location.hash = currentHash;
 	}
 
 	if (currentHash === "#earth") currentHash = "#cesium";
@@ -129,11 +128,17 @@ function handleClientSideRouting(firstConnection = false) {
 	if (targetViewElement) {
 		if (firstConnection) {
 			targetViewElement.classList.add("hidden");
-			targetViewElement.style["transition"] = "opacity 1s ease-in-out";
+			targetViewElement.style.setProperty(
+				"transition",
+				"opacity 1s ease-in-out",
+			);
 
 			let intervalId = setInterval(() => {
 				if (!at.classList.contains("hidden")) return;
+
 				targetViewElement.classList.remove("hidden");
+				// targetViewElement.style.removeProperty("transition");
+
 				clearInterval(intervalId);
 			}, 1e2);
 		}
@@ -141,8 +146,12 @@ function handleClientSideRouting(firstConnection = false) {
 		targetViewElement.classList.add("active-view");
 
 		document.querySelectorAll(".spa-view").forEach((view) => {
-			if (view.id === targetViewId) return;
-			view.classList.remove("active-view");
+			if (view.id === targetViewId) {
+				if (view.classList.contains("active-view")) return;
+				view.classList.add("active-view");
+			} else {
+				view.classList.remove("active-view");
+			}
 		});
 
 		updateNavigationLinks(currentHash);
@@ -152,12 +161,15 @@ function handleClientSideRouting(firstConnection = false) {
 }
 
 function updateNavigationLinks(activeHash) {
+	if (activeHash === "#cesium") activeHash = "#earth";
+
 	document.querySelectorAll("nav .nav-card").forEach((link) => {
 		const linkHash = link.getAttribute("href");
 
-		if (activeHash === "#cesium") activeHash = "#earth";
-
-		if (linkHash === activeHash) {
+		if (
+			linkHash === activeHash ||
+			(linkHash === "#earth" && activeHash === "#dashboard")
+		) {
 			link.classList.add("active");
 		} else {
 			link.classList.remove("active");

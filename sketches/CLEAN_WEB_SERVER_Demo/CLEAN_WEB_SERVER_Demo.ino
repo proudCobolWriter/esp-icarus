@@ -325,7 +325,7 @@ void initWebSocket() {
 void initRouteHandling() {
 	server.on(AsyncURIMatcher::exact("/"), HTTP_GET, [](AsyncWebServerRequest *request) { request->redirect("/online"); });
 
-	server.on("/online", HTTP_GET, [](AsyncWebServerRequest *request) {
+	server.on(AsyncURIMatcher::exact("/online"), HTTP_GET, [](AsyncWebServerRequest *request) {
 		if (LittleFS.exists(indexPath)) {
 			AsyncWebServerResponse *response = request->beginResponse(LittleFS, indexPath, "text/html");
 
@@ -347,15 +347,15 @@ void initRouteHandling() {
 	});
 
 	AsyncStaticWebHandler &handler = server.serveStatic("/", LittleFS, filesDir);
-
-	handler.setCacheControl("public, max-age=31536000"); // year long valid caching
+	handler.setCacheControl("public, max-age=31536000"); // year round cache rotation
+	handler.setDefaultFile("");
 
 	server.onNotFound([](AsyncWebServerRequest *request) {
 		if (request->method() == HTTP_OPTIONS) {
 			request->send(200);
 			return;
 		}
-
+		
 		if (LittleFS.exists(notFoundPath)) {
 			request->send(LittleFS, notFoundPath, "text/html", false);
 			return;

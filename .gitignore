@@ -3,3 +3,4 @@ build/
 libraries/
 Secrets.h
 Secrets.old.h
+mklittlefs.bin

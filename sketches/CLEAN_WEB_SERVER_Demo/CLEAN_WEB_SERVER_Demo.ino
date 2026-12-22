@@ -20,10 +20,16 @@
 #include "Secrets.h"
 #include "SerialProxy.h"
 
+// MACRO DEFINED CONSTANTS
+
+#define QMC5883L_COMPASS_VERSION "1.2.3"
+#define SDA_GPIO_PIN 21
+#define SCL_GPIO_PIN 22
+
 // CONSTANTS
 
 const char *filesDir = "/serve/";
-const char *indexPath = "/serve/views/index.html";
+const char *indexPath = "/serve/index.html";
 const char *notFoundPath = "/serve/views/404.html";
 
 const char *ntpServer = "pool.ntp.org";
@@ -61,6 +67,11 @@ TinyGPSPlus gps;
 QMC5883LCompass compass;
 
 esp_chip_info_t chip_info;
+
+// SENSOR STATES
+
+bool gpsAvailable = false;
+bool compassAvailable = false;
 
 // TASK HANDLES
 
@@ -312,9 +323,9 @@ void initWebSocket() {
 }
 
 void initRouteHandling() {
-	server.on("/", HTTP_GET, [](AsyncWebServerRequest *request) { request->redirect("/dashboard"); });
+	server.on(AsyncURIMatcher::exact("/"), HTTP_GET, [](AsyncWebServerRequest *request) { request->redirect("/online"); });
 
-	server.on("/dashboard", HTTP_GET, [](AsyncWebServerRequest *request) {
+	server.on("/online", HTTP_GET, [](AsyncWebServerRequest *request) {
 		if (LittleFS.exists(indexPath)) {
 			AsyncWebServerResponse *response = request->beginResponse(LittleFS, indexPath, "text/html");
 
@@ -574,18 +585,35 @@ void initGPS() {
 	Serial.println(TinyGPSPlus::libraryVersion());
 	Serial.println(F("[+] by Mikal Hart"));
 	Serial.println(F("---------------------------------------------------------"));
+
+	xTaskCreatePinnedToCore(GPSProcessTask, "GPSProcessTask", 8192, NULL, 1, &GPSProcessTaskHandle, 1);
 }
 
 void initCompass() {
-	compass.init();							 // handles 0x0B and 0x09 registers internally
-	compass.setMode(0x01, 0x00, 0x10, 0x00); // check the library documentation or the chip's manual for information
-	// compass.setCalibration(-1442, -27, -1567, -243, -1000, 1000);
+	Wire.begin(SDA_GPIO_PIN, SCL_GPIO_PIN);
+	Wire.beginTransmission(0x0D);
 
-	Serial.println(F("---------------------------------------------------------"));
-	Serial.println(F("[+] QMC5883L Magnetometer module has been initialized"));
-	Serial.println(F("[+] Using library QMC5883LCompass 1.2.3"));
-	Serial.println(F("[+] by MPrograms"));
-	Serial.println(F("---------------------------------------------------------"));
+	if (Wire.endTransmission() == 0) {
+		compassAvailable = true;
+
+		compass.init();							 // handles 0x0B and 0x09 registers internally
+		compass.setMode(0x01, 0x00, 0x10, 0x00); // check the library documentation or the chip's manual for information
+		// compass.setCalibration(-1442, -27, -1567, -243, -1000, 1000);
+
+		Serial.println(F("---------------------------------------------------------"));
+		Serial.println(F("[+] QMC5883L Magnetometer module has been initialized"));
+		Serial.print(F("[+] Using library QMC5883LCompass "));
+		Serial.print(QMC5883L_COMPASS_VERSION);
+		Serial.println();
+		Serial.println(F("[+] by MPrograms"));
+		Serial.println(F("---------------------------------------------------------"));
+
+		xTaskCreatePinnedToCore(CompassProcessTask, "CompassProcessTask", 8192, NULL, 1, &CompassProcessTaskHandle, 1);
+	} else {
+		Serial.println(F("---------------------------------------------------------"));
+		Serial.println(F("[-] QMC5883L Magnetometer module cannot be found"));
+		Serial.println(F("---------------------------------------------------------"));
+	}
 }
 
 void displayGPSInfo(decltype(millis()) time) {
@@ -610,8 +638,6 @@ void displayGPSInfo(decltype(millis()) time) {
 	} else {
 		Serial.println(F("INVALID"));
 	}
-
-	return;
 
 	Serial.print(F("  Date/Time: "));
 	if (gps.date.isValid()) {
@@ -699,20 +725,18 @@ void setup() {
 	configTime(0, 0, ntpServer);
 	initSensorJson();
 
-	initGPS();
-	initCompass();
-
 	initWebSocket();
 	initRouteHandling();
 	initWebServer();
 
 	telemetryQueue = xQueueCreate(1, sizeof(SystemTelemetry));
 
-	xTaskCreatePinnedToCore(GPSProcessTask, "GPSProcessTask", 8192, NULL, 1, &GPSProcessTaskHandle, 1);
-	xTaskCreatePinnedToCore(CompassProcessTask, "CompassProcessTask", 8192, NULL, 1, &CompassProcessTaskHandle, 1);
 	xTaskCreatePinnedToCore(BroadcastStatusTask, "BroadcastStatusTask", 8192, NULL, 1, &BroadcastStatusTaskHandle, 1);
 	xTaskCreatePinnedToCore(WebSocketCleanupTask, "WebSocketCleanupTask", 8192, NULL, 1, &WebSocketCleanupTaskHandle, 1);
 	xTaskCreatePinnedToCore(SysMonTask, "SysMonTask", 4096, NULL, 1, &SysMonTaskHandle, 0);
+
+	initGPS();
+	initCompass();
 
 	vTaskDelete(NULL);
 }
@@ -726,8 +750,14 @@ void GPSProcessTask(void *pvParameters) {
 		unsigned long time = millis();
 
 		if (time > 15000 && gps.charsProcessed() < 10) {
+			gpsAvailable = false;
 			Serial.println(F("[-] No GPS detected: check wiring."));
 			vTaskDelete(NULL);
+		}
+
+		if (!gpsAvailable && gps.charsProcessed() >= 10) {
+			gpsAvailable = true;
+			Serial.println(F("[+] GPS detected!"));
 		}
 
 		while (gpsSerial.available() > 0) {

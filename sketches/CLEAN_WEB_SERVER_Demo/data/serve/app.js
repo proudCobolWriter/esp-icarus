@@ -113,7 +113,7 @@ ws.callback = (type, obj) => {
 };
 
 function handleClientSideRouting(firstConnection = false) {
-	const currentHash = window.location.hash;
+	let currentHash = window.location.hash;
 
 	if (currentHash === "") {
 		currentHash = "#dashboard";

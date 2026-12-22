@@ -6,9 +6,9 @@ window.addEventListener("DOMContentLoaded", () =>
 	handleClientSideRouting(true),
 );
 
-const earthImport = import("/src/earth.js");
-const socketImport = import("/src/socket.js");
-const logManagerImport = import("/src/logmanager.js");
+const earthImport = import("/src/earth.js?v=1");
+const socketImport = import("/src/socket.js?v=1");
+const logManagerImport = import("/src/logmanager.js?v=1");
 
 const [Viewer, Socket, LogManager] = await Promise.all([
 	earthImport,

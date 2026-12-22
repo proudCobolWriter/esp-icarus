@@ -80,6 +80,7 @@ html {
     align-items: center;
     justify-content: center;
     transition: opacity 1s ease-in-out;
+    white-space: nowrap;
 }
 
 #alt-text h1 {

@@ -8,7 +8,8 @@
 #include "FreeRTOS.h"
 
 #include <ArduinoJson.h>
-#include <ESPAsyncWebServer.h>
+#include <ESPAsyncWebServer.h> // install the right library by user "ESP32Async"! Link is the following:
+															 // https://github.com/ESP32Async/ESPAsyncWebServer
 #include <HardwareSerial.h>
 #include <LittleFS.h>
 #include <QMC5883LCompass.h>

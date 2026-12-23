@@ -6,7 +6,7 @@
 
 // MACRO-DEFINED CONSTANTS
 
-#define IGNORE_WIFI_EVENTS false
+#define IGNORE_WIFI_EVENTS true
 #define WEB_SERVER_PORT 80
 #define MAX_RETRIES 5
 

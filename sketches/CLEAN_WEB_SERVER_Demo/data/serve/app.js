@@ -65,6 +65,79 @@ function generateFlightPath(flightData) {
 	}
 }
 
+const UNITS = [
+	["year", 60 * 60 * 24 * 365],
+	["month", 60 * 60 * 24 * 30],
+	["week", 60 * 60 * 24 * 7],
+	["day", 60 * 60 * 24],
+	["hour", 60 * 60],
+	["minute", 60],
+	["second", 1],
+];
+
+function timeAgo(date, locale = navigator.language) {
+	console.log(date);
+	const seconds = (date.getTime() - Date.now()) / 1000;
+	const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+
+	for (const [unit, secs] of UNITS) {
+		if (Math.abs(seconds) >= secs || unit === "second") {
+			return rtf.format(Math.trunc(seconds / secs), unit);
+		}
+	}
+}
+
+function updateStatusCard(statusData) {
+	const statusCardElement = document.getElementById("card-system-status");
+	if (!statusCardElement) return;
+
+	const statusContainer = statusCardElement
+		.getElementsByClassName("ts-status-text-container")
+		.item(0);
+	if (!statusContainer) return;
+
+	const [status, time, strength] = Array.from(statusContainer.children);
+
+	switch (ws.statusCode) {
+		case -1:
+			status.textContent = "OFFLINE";
+			status.classList.add("offline");
+			status.classList.remove("waiting");
+			status.classList.remove("online");
+		case 0:
+			status.textContent = "WAITING";
+			status.classList.remove("offline");
+			status.classList.add("waiting");
+			status.classList.remove("online");
+		case 1:
+			status.textContent = "ONLINE";
+			status.classList.remove("offline");
+			status.classList.remove("waiting");
+			status.classList.add("online");
+	}
+
+	time.textContent = timeAgo(new Date(ws.lastConnectionTimestamp));
+	strength.textContent = `Signal strength: Poor • RSSI: ${statusData.wifi.rssi} dBm`;
+
+	const userPoolSize = statusCardElement.querySelector(".card-title a");
+	if (!userPoolSize) return;
+
+	userPoolSize.textContent = statusData.clients;
+
+	const userPoolList = statusCardElement.querySelector("#user-pool ul");
+	if (!userPoolList) return;
+
+	let userNodes = [];
+	const users = [["127.0.0.1", 0]];
+	for (const user of users) {
+		const userNode = document.createElement("li");
+		userNode.textContent = `${user[0]} (${timeAgo(new Date(user[1]))})`;
+		userNodes.push(userNode);
+	}
+
+	userPoolList.replaceChildren(...userNodes);
+}
+
 let initialGPSdataLoaded = false;
 ws.callback = (type, obj) => {
 	switch (type) {
@@ -103,10 +176,14 @@ ws.callback = (type, obj) => {
 			break;
 		case "LOG":
 			lm.log(obj);
+			break;
 		case "LOGS-HISTORY":
 			lm.log(obj);
+			break;
 		case "STATUS":
+			updateStatusCard(obj);
 
+			break;
 		default:
 			console.warn(`Unknown payload type received "${type}"!`);
 	}

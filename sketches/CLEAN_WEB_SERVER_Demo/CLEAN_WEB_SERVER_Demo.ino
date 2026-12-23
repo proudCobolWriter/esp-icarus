@@ -28,6 +28,10 @@
 
 #define PRODUCTION_DASHBOARD false
 
+#ifndef DEFAULT_MAX_WS_CLIENTS
+#define DEFAULT_MAX_WS_CLIENTS 8
+#endif
+
 // CONSTANTS
 
 const char *filesDir = "/serve/";
@@ -60,7 +64,16 @@ AsyncWebSocket ws("/ws");
 
 HardwareSerial gpsSerial(SERIAL_PORT);
 
-JsonDocument liveStream;	// up-to-date sensor information retrieved every
+struct ClientInfo {
+	bool connected = false;
+	uint32_t wsId = 0; // tracks the monotonic websocket id system that allows for a more dynamic system
+	unsigned long connectedAt = 0; // millis() essentially
+};
+
+ClientInfo clients[DEFAULT_MAX_WS_CLIENTS];
+
+JsonDocument statusDoc;
+JsonDocument liveStream;		// up-to-date sensor information retrieved every
 							// GPS_LOG_DELAY interval
 JsonDocument historyStream; // old sensors information retrieved only once upon
 							// socket handshake
@@ -107,6 +120,20 @@ unsigned long epochTime;
 
 // WEB SERVER
 
+uint8_t findSlot(uint32_t wsId) {
+	for (uint8_t i = 0; i < DEFAULT_MAX_WS_CLIENTS; i++)
+		if (clients[i].connected && clients[i].wsId == wsId) return i;
+
+	return 255;
+}
+
+uint8_t findFreeSlot() {
+	for (uint8_t i = 0; i < DEFAULT_MAX_WS_CLIENTS; i++)
+		if (!clients[i].connected) return i;
+
+	return 255;
+}
+
 unsigned long getTime() {
 	time_t now;
 	struct tm timeinfo;
@@ -142,6 +169,12 @@ void initSensorJson() {
 	gpsLive["epoch"] = 0.0;
 
 	historyStream["sensors"]["gps"]["pastPoints"].to<JsonArray>();
+}
+
+void initDeviceJson() {
+	JsonObject esp = statusDoc["esp"].to<JsonObject>();
+	
+	esp["model"] = getPrettyChipModel(chip_info.model);
 }
 
 template <typename T> void logNewPoint(T lat, T lon, T alt, unsigned long int time = 0) {
@@ -257,13 +290,29 @@ void handleWebSocketMessage(AsyncWebSocketClient *client, AwsFrameInfo *info, ui
 }
 
 void onEvent(AsyncWebSocket *server, AsyncWebSocketClient *client, AwsEventType type, void *arg, uint8_t *data, size_t len) {
+	uint32_t clientId = client->id();
 	switch (type) {
-	case WS_EVT_CONNECT:
-		Serial.printf("[+] WebSocket client #%u connected from %s\n", client->id(), client->remoteIP().toString().c_str());
+	case WS_EVT_CONNECT: {
+		Serial.printf("[+] WebSocket client #%u connected from %s\n", clientId, client->remoteIP().toString().c_str());
+
+		uint8_t slot = findFreeSlot();
+		if (slot != 255) {
+			clients[slot].wsId = clientId;
+			clients[slot].connected = true;
+			clients[slot].connectedAt = millis();
+		}
+
 		break;
-	case WS_EVT_DISCONNECT:
-		Serial.printf("[-] WebSocket client #%u disconnected\n", client->id());
+	}
+	case WS_EVT_DISCONNECT: {
+		Serial.printf("[-] WebSocket client #%u disconnected\n", clientId);
+
+		uint8_t slot = findSlot(clientId);
+		if (slot != 255)
+			clients[clientId].connected = false;
+
 		break;
+	}
 	case WS_EVT_DATA: {
 		AwsFrameInfo *info = (AwsFrameInfo *)arg;
 		if (info->opcode == WS_TEXT) {
@@ -305,7 +354,7 @@ void onEvent(AsyncWebSocket *server, AsyncWebSocketClient *client, AwsEventType 
 			break;
 		}
 
-		Serial.printf("[-] WebSocket client #%u experienced an error of code %u: %s\n", client->id(), error_code, reason);
+		Serial.printf("[-] WebSocket client #%u experienced an error of code %u: %s\n", clientId, error_code, reason);
 		break;
 	};
 	default:
@@ -575,6 +624,23 @@ void initWiFi() {
 	Serial.println(F("******************************************************"));
 
 	getNetworkInfo();
+
+	JsonObject wifi = statusDoc["wifi"].to<JsonObject>();
+
+	wifi["name"] = WiFi.BSSIDstr();
+	wifi["gateway"] = WiFi.gatewayIP().toString();
+	wifi["subnetMask"] = WiFi.subnetMask().toString();
+	wifi["localIP"] = WiFi.localIP().toString();
+	wifi["rssi"] = WiFi.RSSI();
+	wifi["encryption"] = "Unknown";
+
+	wifi_ap_record_t ap_record;
+	if (esp_wifi_sta_get_ap_info(&ap_record) == ESP_OK) {
+		wifi["encryption"] = getPrettyAuthModeName(ap_record.authmode);
+	}
+
+	statusDoc["clients"]["count"] = 0;
+	statusDoc["clients"]["pool"].to<JsonArray>();
 }
 
 void initGPS() {
@@ -679,25 +745,20 @@ void broadcastStatus() {
 	if (WiFi.status() != WL_CONNECTED)
 		return;
 
-	JsonDocument statusDoc;
-	JsonObject wifi = statusDoc["wifi"].to<JsonObject>();
-	JsonObject esp = statusDoc["esp"].to<JsonObject>();
+	JsonObject wifi = statusDoc["wifi"].as<JsonObject>();
 
-	wifi["name"] = WiFi.BSSIDstr();
-	wifi["gateway"] = WiFi.gatewayIP().toString();
-	wifi["subnetMask"] = WiFi.subnetMask().toString();
-	wifi["localIP"] = WiFi.localIP().toString();
 	wifi["rssi"] = WiFi.RSSI();
-	wifi["encryption"] = "Unknown";
 
-	wifi_ap_record_t ap_record;
-	if (esp_wifi_sta_get_ap_info(&ap_record) == ESP_OK) {
-		wifi["encryption"] = getPrettyAuthModeName(ap_record.authmode);
+	statusDoc["clients"]["count"] = ws.count();
+	statusDoc["clients"]["pool"].clear();
+
+	for (AsyncWebSocketClient& client : ws.getClients()) {
+		if (client.status() == WS_CONNECTED) {
+			unsigned long uptime = millis() - clients[findSlot(client.id())].connectedAt;
+			String concatenatedData = client.remoteIP().toString() + "|" + uptime;
+			statusDoc["clients"]["pool"].add(concatenatedData.c_str());
+		}
 	}
-
-	statusDoc["clients"] = ws.count();
-
-	esp["model"] = getPrettyChipModel(chip_info.model);
 
 	ws.textAll("STATUS:" + stringifyDocument(statusDoc));
 }
@@ -725,6 +786,7 @@ void setup() {
 
 	configTime(0, 0, ntpServer);
 	initSensorJson();
+	initDeviceJson();
 
 	initWebSocket();
 	initRouteHandling();
@@ -735,7 +797,7 @@ void setup() {
 	xTaskCreatePinnedToCore(BroadcastStatusTask, "BroadcastStatusTask", 8192, NULL, 1, &BroadcastStatusTaskHandle, 1);
 	xTaskCreatePinnedToCore(WebSocketCleanupTask, "WebSocketCleanupTask", 8192, NULL, 1, &WebSocketCleanupTaskHandle, 1);
 	xTaskCreatePinnedToCore(SysMonTask, "SysMonTask", 4096, NULL, 1, &SysMonTaskHandle, 0);
-
+	
 	initGPS();
 	initCompass();
 

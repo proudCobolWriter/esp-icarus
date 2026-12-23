@@ -311,10 +311,18 @@ main {
     padding: 10px;
 }
 
+#user-pool ul {
+    min-height: 20px;
+}
+
 /* FLEXBOX CLASS RULES */
 
 .flex-container {
     display: flex;
+}
+
+.flex-wrap {
+    flex-wrap: wrap;
 }
 
 .flex-row {

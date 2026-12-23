@@ -5,6 +5,9 @@ class Socket {
 	static MAX_PINGS = 3;
 	static RETRY_RECONNECT_INTERVAL = 5;
 
+	statusCode = -1; // -1 for offline, 0 for waiting, 1 for online
+
+	lastConnectionTimestamp = null;
 	lastHeartbeatTimestamp = Date.now();
 	attempts = 0;
 
@@ -12,7 +15,8 @@ class Socket {
 	callback = null;
 
 	constructor(ip = window.location.hostname) {
-		this.gateway = `ws://${ip}/ws`;
+		//this.gateway = `ws://${ip}/ws`;
+		this.gateway = `ws://${"192.168.1.190"}/ws`;
 		this.initWebSocket();
 	}
 
@@ -39,6 +43,9 @@ class Socket {
 			() => this.onInterval(),
 			Socket.PING_INTERVAL * 1000,
 		);
+
+		this.statusCode = 1;
+		this.lastConnectionTimestamp = Date.now();
 	}
 
 	onClose(event) {
@@ -51,10 +58,13 @@ class Socket {
 		console.log(
 			`Connection closed, retrying connection in ${Socket.RETRY_RECONNECT_INTERVAL} seconds...`,
 		);
+
 		setTimeout(
 			() => this.initWebSocket(),
 			Socket.RETRY_RECONNECT_INTERVAL * 1000,
 		);
+
+		this.statusCode = -1;
 	}
 
 	onMessage(event) {
@@ -73,11 +83,13 @@ class Socket {
 			switch (type) {
 				case "PING":
 					this.send("PONG");
-					break;
+					return;
 				case "PONG":
 					console.log("Heartbeat confirmed.");
 					return;
 				case "LOG":
+					// this case is only useful for blocking the default statement,
+					// because the value expected is NOT a JSON object.
 					break;
 				default:
 					payload = JSON.parse(payload || "{}");
@@ -99,6 +111,8 @@ class Socket {
 				`No data for over ${Socket.TIMEOUT_LIMIT} seconds... Testing line with PING...`,
 			);
 
+			this.statusCode = 0;
+
 			this.send("PING");
 			this.attempts += 1;
 
@@ -109,6 +123,8 @@ class Socket {
 			);
 
 			this.ws.close();
+
+			this.statusCode = -1;
 		}
 	}
 }

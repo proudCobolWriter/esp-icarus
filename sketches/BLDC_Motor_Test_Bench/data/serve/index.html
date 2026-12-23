@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>Test bench</title>
+		<link href="style.css?v=1" rel="stylesheet" />
+	</head>
+	<body>
+		<div id="main" class="container grid grid-cols-2 grid-row gap-10px">
+			<div
+				id="main-grid-header"
+				class="col-span-full flex items-center justify-center"
+			>
+				<h1>Test bench dashboard</h1>
+			</div>
+			<div
+				id="main-grid-control-bar"
+				class="col-span-full flex items-center justify-center gap-md"
+			>
+				<button id="btn-ramp-up" class="btn-active">Ramp up</button>
+				<button id="btn-stop" class="">Stop</button>
+				<button id="btn-run-program" class="btn-active">Run program</button>
+			</div>
+			<div
+				class="chart-grid-item justify-items-center align-items-center"
+			>
+				<canvas
+					id="thrust-vs-throttle-chart"
+					class="chartjs-canvas"
+				></canvas>
+			</div>
+			<div
+				class="chart-grid-item justify-items-center align-items-center"
+			>
+				<canvas id="infrared-chart" class="chartjs-canvas"></canvas>
+			</div>
+			<div
+				class="chart-grid-item justify-items-center align-items-center"
+			>
+				<canvas id="energy-chart" class="chartjs-canvas"></canvas>
+			</div>
+			<div
+				class="chart-grid-item justify-items-center align-items-center"
+			>
+				<canvas id="temperature-chart" class="chartjs-canvas"></canvas>
+			</div>
+		</div>
+		<script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js"></script>
+		<script type="module" src="app.js?v=1"></script>
+	</body>
+</html>

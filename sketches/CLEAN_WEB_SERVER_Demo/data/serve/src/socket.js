@@ -35,8 +35,6 @@ class Socket {
 
 	onOpen(event) {
 		console.log("Connection opened successfully!");
-		this.send("retrieveReadings");
-		this.send("retrieveAllLogs");
 
 		console.log("Started the heartbeat monitor.");
 		this.interval = setInterval(
@@ -46,6 +44,9 @@ class Socket {
 
 		this.statusCode = 1;
 		this.lastConnectionTimestamp = Date.now();
+
+		this.send("retrieveReadings");
+		this.send("retrieveAllLogs");
 	}
 
 	onClose(event) {
@@ -64,7 +65,10 @@ class Socket {
 			Socket.RETRY_RECONNECT_INTERVAL * 1000,
 		);
 
-		this.statusCode = -1;
+		if (this.statusCode !== -1) {
+			this.statusCode = -1;
+			this.lastConnectionTimestamp = Date.now();
+		}
 	}
 
 	onMessage(event) {
@@ -87,6 +91,10 @@ class Socket {
 				case "PONG":
 					console.log("Heartbeat confirmed.");
 					return;
+				case "ESP": // wake up call
+					if (payload !== "ONLINE") return;
+					console.log("ESP is (back) online!");
+					break;
 				case "LOG":
 					// this case is only useful for blocking the default statement,
 					// because the value expected is NOT a JSON object.
@@ -103,28 +111,39 @@ class Socket {
 	}
 
 	onInterval() {
-		const secondsElapsed =
-			(Date.now() - this.lastHeartbeatTimestamp) / 1000;
+		if (!this.interval) return;
+
+		const now = Date.now();
+		const secondsElapsed = (now - this.lastHeartbeatTimestamp) / 1000;
 
 		if (secondsElapsed >= Socket.TIMEOUT_LIMIT) {
-			console.log(
-				`No data for over ${Socket.TIMEOUT_LIMIT} seconds... Testing line with PING...`,
-			);
+			if (this.attempts < Socket.MAX_PINGS) {
+				console.log(
+					`No data received for over ${Socket.TIMEOUT_LIMIT} seconds... Testing line with PING...`,
+				);
 
-			this.statusCode = 0;
+				this.statusCode = 0;
+				if (this.attempts === 0) this.lastConnectionTimestamp = now;
 
-			this.send("PING");
-			this.attempts += 1;
+				this.send("PING");
+				this.attempts += 1;
 
-			if (this.attempts < Socket.MAX_PINGS) return;
+				return;
+			}
 
 			console.warn(
-				"Max pings exceeded without response. Terminating connection.",
+				"Max pings exceeded without response. Terminating connection...",
 			);
 
-			this.ws.close();
+			if (this.interval) {
+				console.log("Closing the heartbeat monitor.");
+				clearInterval(this.interval);
+				this.interval = null;
+			}
 
+			this.ws.close();
 			this.statusCode = -1;
+			this.lastConnectionTimestamp = now;
 		}
 	}
 }

@@ -1,7 +1,18 @@
+const mod = (n, m) => ((n % m) + m) % m;
+
 class LogManager {
+	// UI elements
 	consoleContainer;
 	streamUI;
+
+	// Command history state machine
+	historyPosition = 0;
+	historyMode = false;
+	sentCommands = [];
+
+	// Logs history and websocket handler
 	logs = [];
+	ws = null;
 
 	constructor() {
 		this.consoleContainer = document.getElementById("console-container");
@@ -31,11 +42,46 @@ class LogManager {
 		};
 
 		const onKeyDown = (event) => {
-			if (event.key === "Enter") {
-				if (inputBox.textContent === "") return;
+			const key = event.key;
 
-				this.log(`$USER_COMMAND: ${inputBox.textContent}`);
+			if (key === "Enter") {
+				const command = inputBox.textContent;
+				if (command === "") return;
+
+				this.log(`$USER_COMMAND_SENT: ${command}`);
 				inputBox.innerHTML = "";
+
+				this.historyMode = false;
+				this.sentCommands.push(command);
+
+				if (this.streamUI) this.streamUI.scrollTop = 0;
+				if (this.ws) this.ws.send(command);
+			} else if (key === "ArrowUp" || key === "ArrowDown") {
+				if (this.sentCommands.length === 0) return;
+
+				const delta = key === "ArrowUp" ? -1 : 1;
+
+				if (!this.historyMode) {
+					this.historyMode = true;
+					this.historyPosition = this.sentCommands.length - 1;
+				} else {
+					this.historyPosition = mod(
+						this.historyPosition + delta,
+						this.sentCommands.length,
+					);
+				}
+
+				inputBox.textContent = this.sentCommands[this.historyPosition];
+
+				console.log(
+					`Command line history position ${this.historyPosition} out of ${this.sentCommands.length - 1}`,
+				);
+			} else {
+				this.historyMode = false;
+
+				if (key === "Escape") {
+					inputBox.innerHTML = "";
+				}
 			}
 		};
 
@@ -56,7 +102,7 @@ class LogManager {
 		this._handlers = [];
 	}
 
-	addlines(messages) {
+	addLines(messages) {
 		if (!this.streamUI) return;
 
 		const fragment = document.createDocumentFragment();
@@ -67,10 +113,32 @@ class LogManager {
 
 			paragraph.classList.add("std-stream-line");
 			paragraph.textContent = message;
-			fragment.appendChild(paragraph);
+
+			fragment.prepend(paragraph);
 		}
 
 		this.streamUI.prepend(fragment);
+	}
+
+	reorderLines() {
+		if (!this.streamUI) return;
+
+		[...this.streamUI.children]
+			.sort((a, b) => {
+				const dateStringA = a.textContent
+					.substring(1, 20)
+					.replace(" ", "T");
+
+				const dateStringB = b.textContent
+					.substring(1, 20)
+					.replace(" ", "T");
+
+				const dateA = new Date(dateStringA),
+					dateB = new Date(dateStringB);
+
+				return dateA - dateB;
+			})
+			.forEach((node) => this.streamUI.appendChild(node));
 	}
 
 	log(message) {
@@ -78,18 +146,17 @@ class LogManager {
 
 		if (typeof message === "string") {
 			this.logs.push(message);
-			this.addlines([message]);
+			this.addLines([message]);
 		} else if (
-			typeof message === "object" &&
-			!Array.isArray(message) &&
-			Object.values(message).every((item) => typeof item === "string")
+			Array.isArray(message) &&
+			message.every((item) => typeof item === "string")
 		) {
 			this.logs.push(...message);
-			this.addlines(message);
+			this.addLines(message);
 		}
 	}
 
-	latestlog() {
+	latestLog() {
 		return this.logs.at(-1);
 	}
 

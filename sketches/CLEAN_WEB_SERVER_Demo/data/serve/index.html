@@ -72,17 +72,13 @@ TO-DO LIST:
                 <div class="card-title card-title-color">System Status</div>
                 <hr />
                 <div class="ts-status-text-container flex-container flex-end">
-                    <div class="ts-status-text online">ONLINE</div>
-                    <p>for about 10 minutes</p>
-                    <p class="flex-item-end">Signal strength: Poor • RSSI: -90 dBm</p>
+                    <div class="ts-status-text offline">OFFLINE</div>
+                    <p></p>
+                    <p class="flex-item-end">Signal strength: None • RSSI: -? dBm</p>
                 </div>
-                <p class="card-title">Active user pool(<a id="user-pool-count">3</a>):</p>
+                <p class="card-title">Active user pool(<a id="user-pool-count">0</a>):</p>
                 <div id="user-pool">
-                    <ul class="flex-container flex-spaced-around flex-wrap">
-                        <li>172.0.0.1 (10 mins ago)</li>
-                        <li>172.0.0.2 (3 mins ago)</li>
-                        <li>172.0.0.3 (1 second ago)</li>
-                    </ul>
+                    <ul class="flex-container flex-spaced-around flex-wrap"></ul>
                 </div>
             </div>
             <div class="card" id="card-resource-stats">
@@ -95,17 +91,7 @@ TO-DO LIST:
     </div>
     <!-- <div id="cesium-container" class="spa-view fullscreen"></div> -->
     <div id="console-container" class="flex-container spa-view crt-filter">
-        <div class="std-stream-output flex-container scroll-hidden">
-            <p class="std-stream-line">
-                [*] Network information for Bbox-31CF9E36
-            </p>
-            <p class="std-stream-line">[+] HTTP Async Server online!</p>
-            <p class="std-stream-line">[+] HTTP Async Server online!</p>
-            <p class="std-stream-line">[+] HTTP Async Server online!</p>
-            <p class="std-stream-line">[+] HTTP Async Server online!</p>
-            <p class="std-stream-line">[+] HTTP Async Server online!</p>
-            <p class="std-stream-line">[+] HTTP Async Server online!</p>
-        </div>
+        <div class="std-stream-output flex-container scroll-hidden"></div>
         <div class="std-stream-input-wrapper flex-container">
             <span class="std-stream-line">&gt;</span>
             <span class="std-stream-line std-stream-input" contenteditable="true" role="textbox" spellcheck="false"

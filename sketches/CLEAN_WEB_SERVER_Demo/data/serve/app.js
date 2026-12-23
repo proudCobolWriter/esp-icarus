@@ -1,6 +1,9 @@
 const dc = document.getElementById("dashboard-container");
 const at = document.getElementById("alt-text");
 
+let lastStatusData = null;
+let currentRoute = null;
+
 window.addEventListener("hashchange", handleClientSideRouting);
 window.addEventListener("DOMContentLoaded", () =>
 	handleClientSideRouting(true),
@@ -22,6 +25,7 @@ const ws = new Socket();
 const lm = new LogManager();
 
 lm.setupEvents();
+lm.ws = ws;
 
 String.prototype.capitalize = function () {
 	if (!this) return "";
@@ -76,7 +80,6 @@ const UNITS = [
 ];
 
 function timeAgo(date, locale = navigator.language) {
-	console.log(date);
 	const seconds = (date.getTime() - Date.now()) / 1000;
 	const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
 
@@ -87,7 +90,23 @@ function timeAgo(date, locale = navigator.language) {
 	}
 }
 
-function updateStatusCard(statusData) {
+function formatUptime(uptime, locale = navigator.language) {
+	const diffSecs = Math.floor(uptime / 1000);
+
+	const seconds = diffSecs % 60;
+	const minutes = Math.floor(diffSecs / 60) % 60;
+	const hours = Math.floor(diffSecs / 3600) % 24;
+
+	const fmt = new Intl.DurationFormat(locale, {
+		style: "narrow",
+	});
+
+	return fmt.format({ hours, minutes, seconds });
+}
+
+function updateStatusCard() {
+	if (currentRoute !== "dashboard") return;
+
 	const statusCardElement = document.getElementById("card-system-status");
 	if (!statusCardElement) return;
 
@@ -104,34 +123,42 @@ function updateStatusCard(statusData) {
 			status.classList.add("offline");
 			status.classList.remove("waiting");
 			status.classList.remove("online");
+			break;
 		case 0:
 			status.textContent = "WAITING";
 			status.classList.remove("offline");
 			status.classList.add("waiting");
 			status.classList.remove("online");
+			break;
 		case 1:
 			status.textContent = "ONLINE";
 			status.classList.remove("offline");
 			status.classList.remove("waiting");
 			status.classList.add("online");
+			break;
 	}
 
+	if (!lastStatusData) return;
+
 	time.textContent = timeAgo(new Date(ws.lastConnectionTimestamp));
-	strength.textContent = `Signal strength: Poor • RSSI: ${statusData.wifi.rssi} dBm`;
+	strength.textContent = `Signal strength: Poor • RSSI: ${lastStatusData.wifi.rssi} dBm`;
 
 	const userPoolSize = statusCardElement.querySelector(".card-title a");
 	if (!userPoolSize) return;
 
-	userPoolSize.textContent = statusData.clients;
+	userPoolSize.textContent = lastStatusData.clients.count;
 
 	const userPoolList = statusCardElement.querySelector("#user-pool ul");
 	if (!userPoolList) return;
 
 	let userNodes = [];
-	const users = [["127.0.0.1", 0]];
-	for (const user of users) {
+	for (const user of lastStatusData.clients.pool) {
+		const [ip, uptime] = user.split("|");
+		const uptimeInt = parseInt(uptime);
+
 		const userNode = document.createElement("li");
-		userNode.textContent = `${user[0]} (${timeAgo(new Date(user[1]))})`;
+		userNode.textContent = `${ip} (${uptimeInt < 1000 ? "now" : formatUptime(uptime)})`;
+
 		userNodes.push(userNode);
 	}
 
@@ -181,8 +208,12 @@ ws.callback = (type, obj) => {
 			lm.log(obj);
 			break;
 		case "STATUS":
-			updateStatusCard(obj);
-
+			lastStatusData = obj;
+			break;
+		case "ESP":
+			lm.log("ESP32 WOKE UP");
+			ws.send("retrieveReadings");
+			ws.send("retrieveAllLogs");
 			break;
 		default:
 			console.warn(`Unknown payload type received "${type}"!`);
@@ -231,6 +262,7 @@ function handleClientSideRouting(firstConnection = false) {
 			}
 		});
 
+		currentRoute = currentHash.substring(1);
 		updateNavigationLinks(currentHash);
 	} else {
 		console.warn(`Route target ${targetViewId} not found!`);
@@ -253,3 +285,5 @@ function updateNavigationLinks(activeHash) {
 		}
 	});
 }
+
+setInterval(updateStatusCard, 500);

@@ -67,7 +67,7 @@ HardwareSerial gpsSerial(SERIAL_PORT);
 struct ClientInfo {
 	bool connected = false;
 	uint32_t wsId = 0; // tracks the monotonic websocket id system that allows for a more dynamic system
-	unsigned long connectedAt = 0; // millis() essentially
+	unsigned long connectedAt = 0; // uses millis() essentially for uptime tracking
 };
 
 ClientInfo clients[DEFAULT_MAX_WS_CLIENTS];
@@ -154,7 +154,7 @@ String getFormattedTime() {
 	time(&now);
 	localtime_r(&now, &timeinfo);
 
-	char buffer[25];
+	char buffer[22]; // minimal buffer size
 	strftime(buffer, sizeof(buffer), "[%Y-%m-%d %H:%M:%S]", &timeinfo);
 
 	return String(buffer);
@@ -235,56 +235,66 @@ void handleWebSocketMessage(AsyncWebSocketClient *client, AwsFrameInfo *info, ui
 		auto messageHash = imperativeHash(message.c_str());
 
 		switch (messageHash) {
-		case imperativeHash("retrieveAllLogs"): {
-			String rawPayload = "[";
-			rawPayload.reserve(4096); // Same as before, prevents heap fragmentation
+			case imperativeHash("retrieveAllLogs"): {
+				String rawPayload = "[";
+				rawPayload.reserve(4096); // Same as before, prevents heap fragmentation
 
-			auto appendLog = [&rawPayload](const String &log) {
-				rawPayload += "\"";
+				auto appendLog = [&rawPayload](const String &log) {
+					rawPayload += "\"";
 
-				for (size_t j = 0; j < log.length(); j++) {
-					char c = log[j];
+					for (size_t j = 0; j < log.length(); j++) {
+						char c = log[j];
 
-					if (c == '"')
-						rawPayload += "\\\"";
-					else if (c == '\n')
-						rawPayload += "\\n";
-					else if (c == '\r')
-						rawPayload += "\\r";
-					else
-						rawPayload += c;
+						if (c == '"')
+							rawPayload += "\\\"";
+						else if (c == '\n')
+							rawPayload += "\\n";
+						else if (c == '\r')
+							rawPayload += "\\r";
+						else
+							rawPayload += c;
+					}
+
+					rawPayload += "\",";
+				};
+
+				if (historyWrapped) {
+					for (size_t i = historyIndex; i < MAX_LOG_HISTORY; i++) {
+						appendLog(logHistory[i]);
+					}
 				}
 
-				rawPayload += "\",";
-			};
-
-			if (historyWrapped) {
-				for (size_t i = historyIndex; i < MAX_LOG_HISTORY; i++) {
+				size_t limit = historyWrapped ? historyIndex : logHistory.size();
+				for (size_t i = 0; i < limit; i++) {
 					appendLog(logHistory[i]);
 				}
+
+				if (rawPayload.endsWith(",")) {
+					rawPayload.remove(rawPayload.length() - 1);
+				}
+
+				rawPayload += "]";
+
+				client->text("LOGS-HISTORY:" + rawPayload);
+				break;
 			}
-
-			size_t limit = historyWrapped ? historyIndex : logHistory.size();
-			for (size_t i = 0; i < limit; i++) {
-				appendLog(logHistory[i]);
+			case imperativeHash("retrieveReadings"): {
+				client->text("SENSORS-HISTORY:" + stringifyDocument(historyStream));
+				break;
 			}
-
-			if (rawPayload.endsWith(",")) {
-				rawPayload.remove(rawPayload.length() - 1);
+			case imperativeHash("PING"): { // custom non-ws PING-PONG system
+				client->text(F("PONG"));
+				break;
 			}
+			default: {
+				if (message.startsWith("echo ")) {
+					Serial.println(message.substring(5));
+				} else {
+					Serial.printf("Unknown command hash executed: %u (%s)\n", messageHash, message.c_str());
+				}
 
-			rawPayload += "]";
-
-			client->text("LOGS-HISTORY:" + rawPayload);
-			break;
-		}
-		case imperativeHash("retrieveReadings"): {
-			client->text("SENSORS-HISTORY:" + stringifyDocument(historyStream));
-			break;
-		}
-		default:
-			Serial.printf("Unknown command hash executed: %u (%s)\n", messageHash, message.c_str());
-			break;
+				break;
+			}
 		}
 	}
 }
@@ -309,7 +319,7 @@ void onEvent(AsyncWebSocket *server, AsyncWebSocketClient *client, AwsEventType 
 
 		uint8_t slot = findSlot(clientId);
 		if (slot != 255)
-			clients[clientId].connected = false;
+			clients[slot].connected = false;
 
 		break;
 	}
@@ -368,6 +378,7 @@ void initWebServer() {
 }
 
 void initWebSocket() {
+	ws.textAll(F("ESP:ONLINE"));
 	ws.onEvent(onEvent);
 	server.addHandler(&ws);
 	Serial.println(F("[+] WebSocket Handlers registered!"));
@@ -508,7 +519,7 @@ void scanWiFi() {
 }
 
 void printChipInfo() {
-	Serial.println(F("******************************************************"));
+	Serial.println(F("*********************************************************"));
 	Serial.println(F("[*] Printing information about the running chip:"));
 
 	// const int bytes_to_kb = 1000;
@@ -586,7 +597,7 @@ void initWiFi() {
 	WiFi.persistent(false);
 	// Don't save the WiFi settings to flash memory (NVS)
 
-	Serial.println(F("******************************************************"));
+	Serial.println(F("*********************************************************"));
 
 	if (!IGNORE_WIFI_EVENTS)
 		WiFi.onEvent(WiFiEventHandler);
@@ -621,7 +632,7 @@ void initWiFi() {
 	}
 
 	Serial.println(F("[+] Successfully connected to the WiFi network!"));
-	Serial.println(F("******************************************************"));
+	Serial.println(F("*********************************************************"));
 
 	getNetworkInfo();
 

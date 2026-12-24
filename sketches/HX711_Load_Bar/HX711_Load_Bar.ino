@@ -373,10 +373,8 @@ void loop() {
 				Serial.println(F("Type out the mass in grams you put on the weighing scale..."));
 				Serial.println(F("(you can use the command \"default\" or \"d\" if you have a 5 cent euro coin)"));
 
-				if (!prompt_user(10)) {
-					clear(buffer, head, buffer_size);
-					return;
-				};
+				clear(buffer, head, buffer_size); // this fix makes sure the "default" or "d" command is registered. (command's tail automatically follows a null value)
+				if (!prompt_user(10)) return;
 
 				float mass = 0.0f;
 

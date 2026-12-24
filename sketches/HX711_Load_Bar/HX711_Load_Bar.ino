@@ -376,7 +376,10 @@ void loop() {
 				Serial.println(F("(you can use the command \"default\" or \"d\" if you have a 5 cent euro coin)"));
 
 				clear(buffer, head, buffer_size); // this fix makes sure the "default" or "d" command is registered. (command's tail automatically follows a null value)
-				if (!prompt_user(10)) return;
+				if (!prompt_user(10)) {
+					clear(buffer, head, buffer_size);
+					return;
+				}
 
 				float mass = 0.0f;
 
@@ -438,7 +441,9 @@ bool prompt_user(uint8_t expire_delay_sec) {
 }
 
 struct ParsedUserInput_st process_user_input(uint8_t history) {
-	auto raw_number = read(buffer, history, head, buffer_size);
+	const uint8_t actual_len = length(buffer, head, buffer_size);
+	const uint8_t depth = (actual_len < history) ? actual_len : history;
+	auto raw_number = read(buffer, depth, head, buffer_size);
 
 	bool invalid_number = false;
 	bool separated = false;

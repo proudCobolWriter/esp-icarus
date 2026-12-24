@@ -252,7 +252,6 @@ void setup() {
 	Serial.println();
 	Serial.println(F("! IMPORTANT NOTICE:"));
 	Serial.println(F("* You must use a line ending for the commands to work!"));
-	// Serial.println(F("* You must replace the calibration_factor variable in the code and recompile after calibrating for the change to save permanently!"));
 	Serial.println();
 
 	setup_screen();

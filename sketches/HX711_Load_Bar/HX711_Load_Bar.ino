@@ -1,8 +1,8 @@
 // fuck you imperial unit system
 
-#include "HX711.h"
-#include <LCD_I2C.h>
-#include <Preferences.h>
+#include "HX711.h" // pick the HX711 library by Rob Tillaart
+#include <LCD_I2C.h> // pick the one by Blackhack
+#include <Preferences.h> // native ESP32 lib
 
 #define LOADCELL_DT_PIN 18
 #define LOADCELL_SCK_PIN 19
@@ -187,7 +187,9 @@ void setup() {
 
 	lcd.begin();
 	lcd.noBacklight();
-	delay(5000);
+
+	delay(500);
+	
 	lcd.backlight();
 	lcd.print(F("LCD init... v1.0"));
 	lcd.setCursor(0, 1);

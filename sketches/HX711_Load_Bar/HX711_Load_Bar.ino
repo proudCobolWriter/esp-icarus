@@ -318,11 +318,12 @@ void loop() {
 
 		tare_confirm = !tare_confirm;
 		tare_button_awaits_release = true;
-		tare_button_lastpress = now;
+		tare_button_lastpress = now; // standard cooldown system
 	} else if (!button_pressed && tare_button_awaits_release) {
 		Serial.println(F("Button released!"));
 
 		tare_button_awaits_release = false;
+		tare_button_lastpress = now; // prevents floating GPIO inputs from retriggering a button press immediately after letting go of the button
 	}
 
 	if (tare_confirm) {

@@ -155,10 +155,13 @@ void setup_screen() {
 void update_screen(const float reading) {
 	constexpr uint8_t allowed_window_size = 8;
 
+	const bool in_grams = fabsf(reading) < 1000;
+	const float mass = in_grams ? reading : reading / 1000;
+
 	char buf[allowed_window_size + 1];
 	char mag[allowed_window_size];
 
-	snprintf(mag, sizeof(mag), "%.2fg", fabsf(reading));
+	snprintf(mag, sizeof(mag), in_grams ? "%.2fg" : "%.2fkg", fabsf(mass));
 	buf[0] = (reading < 0.0f) ? '-' : ' ';
 
 	size_t n = strlen(mag);

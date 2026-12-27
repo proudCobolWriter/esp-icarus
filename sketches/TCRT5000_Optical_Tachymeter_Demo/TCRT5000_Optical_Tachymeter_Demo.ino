@@ -45,6 +45,8 @@ void setup() {
   LCD.setCursor(0, 1);
   LCD.print(F("  TCRT5000 INIT!  "));
 
+  delay(1000);
+
   // pinMode(TCRT_DIGITAL_PIN, INPUT);
 }
 

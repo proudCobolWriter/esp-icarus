@@ -265,6 +265,8 @@ void scaleTask(void *parameter) {
 			scale.tare(SAMPLE_SIZE);
 			latest_tare = scale.get_tare();
 
+			new_reading_ready = false;
+			latest_reading = 0.0f;
 			trigger_tare = false;
 			tare_done = true;
 		}

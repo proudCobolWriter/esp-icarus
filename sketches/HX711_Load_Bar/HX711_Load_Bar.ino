@@ -180,7 +180,7 @@ void setup() {
 	Serial.begin(115200);
 	delay(500);
 
-	prefs.begin("config", false); // false -> read and write
+	prefs.begin("config", true); // true -> read-only
 	calibration_factor = prefs.getFloat("calib_factor", 1.0f);
 	prefs.end();
 

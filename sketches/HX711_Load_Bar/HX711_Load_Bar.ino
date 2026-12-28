@@ -4,8 +4,8 @@
 #include <LCD_I2C.h> // pick the one by Blackhack
 #include <Preferences.h> // native ESP32 lib
 
-#define LOADCELL_DT_PIN 18
-#define LOADCELL_SCK_PIN 19
+#define LOADCELL_DT_PIN 17
+#define LOADCELL_SCK_PIN 16
 
 #define TARE_BUTTON_PIN 23
 

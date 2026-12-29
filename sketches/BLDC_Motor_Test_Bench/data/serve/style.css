@@ -33,8 +33,9 @@ input[type="text"] {
 	font-size: var(--font-size-base);
 	border: 1px solid var(--color-secondary);
 	border-radius: var(--radius-md);
-	transition: border-color 0.3s ease-in-out,
-                background-color 0.3s ease-in-out;
+	transition:
+		border-color 0.3s ease-in-out,
+		background-color 0.3s ease-in-out;
 }
 
 input[type="text"]:focus {
@@ -51,7 +52,7 @@ input[type="text"].input-inactive:hover {
 }
 
 input[type="text"].input-inactive {
-    background-color: rgb(255, 206, 206);
+	background-color: rgb(255, 206, 206);
 }
 
 form:has(> input[type="text"]),
@@ -60,7 +61,7 @@ form:has(> input[type="text"]),
 }
 
 #input-throttle {
-    width: 5ch;
+	width: 5ch;
 }
 
 /* buttons */
@@ -73,8 +74,9 @@ button {
 	font-size: var(--font-size-base);
 	border-radius: var(--radius-md);
 	border-width: 0;
-	transition: transform 150ms ease-in-out,
-                background-color 250ms ease-in-out;
+	transition:
+		transform 150ms ease-in-out,
+		background-color 250ms ease-in-out;
 }
 
 .btn-active {
@@ -83,4 +85,11 @@ button {
 
 button:hover {
 	transform: translateY(5px);
+}
+
+/* canvases */
+
+.chartjs-canvas {
+	width: 100% !important;
+	height: 100% !important;
 }

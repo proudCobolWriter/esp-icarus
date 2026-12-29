@@ -58,20 +58,17 @@ void setup()
 
 void loop()
 {
-  Serial.println("\nBUS\t\tSHUNT\t\tCURRENT\t\tPOWER\t\tCELLS");
+  Serial.printf("\n%9s  %10s  %10s  %9s  %9s\n", "BUS", "SHUNT", "CURRENT", "POWER", "CELLS");
 
   for (int i = 0; i < 10; i++)
   {
-    Serial.print(INA.getBusVoltage(), 3);
-    Serial.print("V\t\t");
-    Serial.print(INA.getShuntVoltage_mV(), 3);
-    Serial.print("mV\t\t");
-    Serial.print(INA.getCurrent_mA(), 3);
-    Serial.print("mA\t");
-    Serial.print(INA.getPower_mW() / 1000.0, 3);
-    Serial.print("W\t\t");
-    Serial.print(INA.getBusVoltage() / BATTERY_CELLS, 3);
-    Serial.println("V");
+    Serial.printf("%8.3fV  %8.3fmV  %8.3fmA  %8.3fW  %8.3fV\n",
+      INA.getBusVoltage(),
+      INA.getShuntVoltage_mV(),
+      INA.getCurrent_mA(),
+      INA.getPower_mW() / 1000.0f,
+      INA.getBusVoltage() / BATTERY_CELLS
+    );
 
     char line1[17];
     char line2[17];

@@ -28,10 +28,10 @@ LCD_I2C LCD(I2C_LCD_ADDR, LCD_COLUMNS, LCD_ROWS);
 bool propellerDetected = false;
 bool hasLastPass = false;
 
-uint32_t lastPassTimestamp;
-uint32_t lastScreenUpdateTimestamp;
+uint32_t lastPassTimestamp = 0;
+uint32_t lastScreenUpdateTimestamp = 0;
 
-float rpm;
+float rpm = 0.0f;
 
 void setup() {
   Serial.begin(115200);

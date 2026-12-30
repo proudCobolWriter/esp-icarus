@@ -1,3 +1,7 @@
+// in secs
+export const CANVAS_WINDOW_HISTORY = 10;
+export const CANVAS_WINDOW_STEP = 1;
+
 export const point = {
 	add: (chart, label, value) => {
 		chart.data.labels.push(label);
@@ -22,4 +26,11 @@ export function range(start, end, step = 1) {
 	}
 
 	return arr;
+}
+
+export function constructLabels(n) {
+	Array.from({ length: n }, (_, i) => ({
+		x: -(CANVAS_WINDOW_HISTORY - i * CANVAS_WINDOW_STEP),
+		y: 0,
+	}));
 }

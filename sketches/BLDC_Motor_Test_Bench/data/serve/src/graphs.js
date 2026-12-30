@@ -1,7 +1,12 @@
-import { range } from "./utils.js";
+import {
+	constructLabels,
+	CANVAS_WINDOW_HISTORY,
+	CANVAS_WINDOW_STEP,
+} from "./utils.js";
 
-const BUFFER_SIZE = 61; // number of seconds to keep track of
-const LABELS = range(BUFFER_SIZE - 1, -1, -1);
+const INITIAL_DATA = constructLabels(
+	CANVAS_WINDOW_HISTORY / CANVAS_WINDOW_STEP,
+);
 
 const charts = [
 	{
@@ -29,7 +34,7 @@ const charts = [
 					type: "linear",
 					min: 0,
 					max: 60,
-					reverse: true,
+					reverse: false,
 					ticks: {
 						stepSize: 10,
 					},
@@ -66,7 +71,7 @@ const charts = [
 					type: "linear",
 					min: 0,
 					max: 60,
-					reverse: true,
+					reverse: false,
 					ticks: {
 						stepSize: 10,
 					},
@@ -103,7 +108,7 @@ const charts = [
 					type: "linear",
 					min: 0,
 					max: 60,
-					reverse: true,
+					reverse: false,
 					ticks: {
 						stepSize: 10,
 					},
@@ -140,7 +145,7 @@ const charts = [
 					type: "linear",
 					min: 0,
 					max: 60,
-					reverse: true,
+					reverse: false,
 					ticks: {
 						stepSize: 10,
 					},
@@ -156,18 +161,17 @@ const charts = [
 
 const data = [
 	{
-		labels: LABELS,
 		datasets: [
 			{
 				label: "Thrust (g)",
-				data: Array(BUFFER_SIZE).fill(0),
+				data: INITIAL_DATA,
 				fill: false,
 				borderColor: "rgb(0, 157, 255)",
 				tension: 0.25,
 			},
 			{
 				label: "Throttle (%)",
-				data: Array(BUFFER_SIZE).fill(0),
+				data: INITIAL_DATA,
 				fill: false,
 				borderColor: "rgb(0, 0, 0)",
 				tension: 0.25,
@@ -175,32 +179,31 @@ const data = [
 		],
 	},
 	{
-		labels: LABELS,
 		datasets: [
 			{
 				label: "Voltage (V)",
-				data: Array(BUFFER_SIZE).fill(0),
+				data: INITIAL_DATA,
 				fill: false,
 				borderColor: "rgb(84, 84, 217)",
 				tension: 0.25,
 			},
 			{
 				label: "Current (A)",
-				data: Array(BUFFER_SIZE).fill(0),
+				data: INITIAL_DATA,
 				fill: false,
 				borderColor: "rgb(255, 252, 50)",
 				tension: 0.25,
 			},
 			{
 				label: "Power (W)",
-				data: Array(BUFFER_SIZE).fill(0),
+				data: INITIAL_DATA,
 				fill: false,
 				borderColor: "rgb(51, 30, 30)",
 				tension: 0.25,
 			},
 			{
 				label: "Efficiency (g/W)",
-				data: Array(BUFFER_SIZE).fill(0),
+				data: INITIAL_DATA,
 				fill: false,
 				borderColor: "rgb(255, 0, 174)",
 				tension: 0.25,
@@ -208,25 +211,24 @@ const data = [
 		],
 	},
 	{
-		labels: LABELS,
 		datasets: [
 			{
 				label: "ESC PWM",
-				data: Array(BUFFER_SIZE).fill(0),
+				data: INITIAL_DATA,
 				fill: true,
 				borderColor: "rgb(0, 0, 0)",
 				stepped: true,
 			},
 			{
 				label: "True Rotor RPM",
-				data: Array(BUFFER_SIZE).fill(0),
+				data: INITIAL_DATA,
 				fill: false,
 				borderColor: "rgb(0, 255, 30)",
 				tension: 0.25,
 			},
 			{
 				label: "Windings Temperature (°C)",
-				data: Array(BUFFER_SIZE).fill(0),
+				data: INITIAL_DATA,
 				fill: false,
 				borderColor: "rgb(255, 136, 0)",
 				tension: 0.25,
@@ -234,25 +236,24 @@ const data = [
 		],
 	},
 	{
-		labels: LABELS,
 		datasets: [
 			{
 				label: "Acceleration (g)",
-				data: Array(BUFFER_SIZE).fill(0),
+				data: INITIAL_DATA,
 				fill: true,
 				borderColor: "rgb(0, 0, 0)",
 				tension: 0.25,
 			},
 			{
 				label: "Air pressure (hPa)",
-				data: Array(BUFFER_SIZE).fill(0),
+				data: INITIAL_DATA,
 				fill: false,
 				borderColor: "rgb(204, 0, 255)",
 				tension: 0.25,
 			},
 			{
 				label: "Air temperature (°C)",
-				data: Array(BUFFER_SIZE).fill(0),
+				data: INITIAL_DATA,
 				fill: false,
 				borderColor: "rgb(184, 255, 51)",
 				tension: 0.25,

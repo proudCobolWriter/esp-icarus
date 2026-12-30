@@ -1,5 +1,8 @@
 import { charts, data } from "./src/graphs.js";
+import { CANVAS_WINDOW_HISTORY, CANVAS_WINDOW_STEP } from "./src/utils.js";
 import uiInit from "./src/ui.js";
+
+const t0 = performance.now();
 
 const canvases = [
 	"thrust-vs-throttle-chart",
@@ -22,16 +25,30 @@ for (let i = 0; i < charts.length; i++) {
 }
 
 setInterval(() => {
-	chartInstances.forEach((chart) => {
-		chart.data.datasets.forEach((ds) => {
-			const value = ds.data.at(-1) + (Math.random() * 2 - 1) * 20;
+	const elapsed = (performance.now() - t0) / 1000;
 
-			ds.data.push(Math.min(Math.max(value, 0), 100));
-			ds.data.shift();
-		});
+	for (const chart of chartInstances) {
+		for (const ds of chart.data.datasets) {
+			const prevY = ds.data.at(-1)?.y ?? 0;
+			const nextY = Math.min(
+				Math.max(prevY + (Math.random() * 2 - 1) * 12, 0),
+				100,
+			);
+
+			ds.data.push({ x: elapsed, y: nextY });
+
+			const cutoff = elapsed - CANVAS_WINDOW_HISTORY;
+			while (ds.data.length > 2 && ds.data[1].x < cutoff) ds.data.shift();
+		}
+
+		chart.options.scales.x.min = Math.round(
+			elapsed - CANVAS_WINDOW_HISTORY,
+		);
+
+		chart.options.scales.x.max = Math.round(elapsed);
 
 		chart.update();
-	});
-}, 100);
+	}
+}, CANVAS_WINDOW_STEP * 1000);
 
 uiInit();

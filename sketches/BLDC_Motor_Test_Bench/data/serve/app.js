@@ -1,6 +1,13 @@
 import { charts, data } from "./src/graphs.js";
-import { CANVAS_WINDOW_HISTORY, CANVAS_WINDOW_STEP } from "./src/utils.js";
+import {
+	CANVAS_WINDOW_HISTORY,
+	CANVAS_WINDOW_STEP,
+	roundToNthDecimal,
+	countDecimals,
+} from "./src/utils.js";
 import uiInit from "./src/ui.js";
+
+const CANVAS_WINDOW_STEP_DEC = countDecimals(CANVAS_WINDOW_STEP);
 
 const t0 = performance.now();
 
@@ -37,15 +44,19 @@ setInterval(() => {
 
 			ds.data.push({ x: elapsed, y: nextY });
 
-			const cutoff = elapsed - CANVAS_WINDOW_HISTORY;
+			const cutoff = elapsed - CANVAS_WINDOW_HISTORY * 1.1;
 			while (ds.data.length > 2 && ds.data[1].x < cutoff) ds.data.shift();
 		}
 
-		chart.options.scales.x.min = Math.round(
+		chart.options.scales.x.min = roundToNthDecimal(
 			elapsed - CANVAS_WINDOW_HISTORY,
+			CANVAS_WINDOW_STEP_DEC,
 		);
 
-		chart.options.scales.x.max = Math.round(elapsed);
+		chart.options.scales.x.max = roundToNthDecimal(
+			elapsed,
+			CANVAS_WINDOW_STEP_DEC,
+		);
 
 		chart.update();
 	}

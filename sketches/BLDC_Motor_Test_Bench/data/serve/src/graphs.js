@@ -1,5 +1,6 @@
 import {
 	constructLabels,
+	formatTimeScale,
 	CANVAS_WINDOW_HISTORY,
 	CANVAS_WINDOW_STEP,
 } from "./utils.js";
@@ -13,6 +14,11 @@ const charts = [
 		type: "line",
 		data: null,
 		options: {
+			responsive: true,
+			maintainAspectRatio: false,
+			animation: true,
+			parsing: false,
+			normalized: true,
 			plugins: {
 				title: {
 					display: true,
@@ -32,11 +38,12 @@ const charts = [
 			scales: {
 				x: {
 					type: "linear",
-					min: 0,
-					max: 60,
-					reverse: false,
+					title: {
+						display: false,
+						text: "Time (s)",
+					},
 					ticks: {
-						stepSize: 10,
+						callback: formatTimeScale,
 					},
 				},
 				y: {
@@ -50,6 +57,11 @@ const charts = [
 		type: "line",
 		data: null,
 		options: {
+			responsive: true,
+			maintainAspectRatio: false,
+			animation: true,
+			parsing: false,
+			normalized: true,
 			plugins: {
 				title: {
 					display: true,
@@ -69,11 +81,12 @@ const charts = [
 			scales: {
 				x: {
 					type: "linear",
-					min: 0,
-					max: 60,
-					reverse: false,
+					title: {
+						display: false,
+						text: "Time (s)",
+					},
 					ticks: {
-						stepSize: 10,
+						callback: formatTimeScale,
 					},
 				},
 				y: {
@@ -87,6 +100,11 @@ const charts = [
 		type: "line",
 		data: null,
 		options: {
+			responsive: true,
+			maintainAspectRatio: false,
+			animation: true,
+			parsing: false,
+			normalized: true,
 			plugins: {
 				title: {
 					display: true,
@@ -106,11 +124,12 @@ const charts = [
 			scales: {
 				x: {
 					type: "linear",
-					min: 0,
-					max: 60,
-					reverse: false,
+					title: {
+						display: false,
+						text: "Time (s)",
+					},
 					ticks: {
-						stepSize: 10,
+						callback: formatTimeScale,
 					},
 				},
 				y: {
@@ -124,6 +143,11 @@ const charts = [
 		type: "line",
 		data: null,
 		options: {
+			responsive: true,
+			maintainAspectRatio: false,
+			animation: true,
+			parsing: false,
+			normalized: true,
 			plugins: {
 				title: {
 					display: true,
@@ -143,11 +167,12 @@ const charts = [
 			scales: {
 				x: {
 					type: "linear",
-					min: 0,
-					max: 60,
-					reverse: false,
+					title: {
+						display: false,
+						text: "Time (s)",
+					},
 					ticks: {
-						stepSize: 10,
+						callback: formatTimeScale,
 					},
 				},
 				y: {
@@ -167,13 +192,17 @@ const data = [
 				data: INITIAL_DATA,
 				fill: false,
 				borderColor: "rgb(0, 157, 255)",
+				borderWidth: 2,
+				pointRadius: 0,
 				tension: 0.25,
 			},
 			{
 				label: "Throttle (%)",
 				data: INITIAL_DATA,
 				fill: false,
-				borderColor: "rgb(0, 0, 0)",
+				borderColor: "rgb(255, 136, 0)",
+				borderWidth: 2,
+				pointRadius: 0,
 				tension: 0.25,
 			},
 		],
@@ -185,6 +214,8 @@ const data = [
 				data: INITIAL_DATA,
 				fill: false,
 				borderColor: "rgb(84, 84, 217)",
+				borderWidth: 2,
+				pointRadius: 0,
 				tension: 0.25,
 			},
 			{
@@ -192,6 +223,8 @@ const data = [
 				data: INITIAL_DATA,
 				fill: false,
 				borderColor: "rgb(255, 252, 50)",
+				borderWidth: 2,
+				pointRadius: 0,
 				tension: 0.25,
 			},
 			{
@@ -199,6 +232,8 @@ const data = [
 				data: INITIAL_DATA,
 				fill: false,
 				borderColor: "rgb(51, 30, 30)",
+				borderWidth: 2,
+				pointRadius: 0,
 				tension: 0.25,
 			},
 			{
@@ -206,6 +241,8 @@ const data = [
 				data: INITIAL_DATA,
 				fill: false,
 				borderColor: "rgb(255, 0, 174)",
+				borderWidth: 2,
+				pointRadius: 0,
 				tension: 0.25,
 			},
 		],
@@ -217,6 +254,8 @@ const data = [
 				data: INITIAL_DATA,
 				fill: true,
 				borderColor: "rgb(0, 0, 0)",
+				borderWidth: 2,
+				pointRadius: 0,
 				stepped: true,
 			},
 			{
@@ -224,6 +263,8 @@ const data = [
 				data: INITIAL_DATA,
 				fill: false,
 				borderColor: "rgb(0, 255, 30)",
+				borderWidth: 2,
+				pointRadius: 0,
 				tension: 0.25,
 			},
 			{
@@ -231,6 +272,8 @@ const data = [
 				data: INITIAL_DATA,
 				fill: false,
 				borderColor: "rgb(255, 136, 0)",
+				borderWidth: 2,
+				pointRadius: 0,
 				tension: 0.25,
 			},
 		],
@@ -240,8 +283,10 @@ const data = [
 			{
 				label: "Acceleration (g)",
 				data: INITIAL_DATA,
-				fill: true,
+				fill: false,
 				borderColor: "rgb(0, 0, 0)",
+				borderWidth: 2,
+				pointRadius: 0,
 				tension: 0.25,
 			},
 			{
@@ -249,6 +294,8 @@ const data = [
 				data: INITIAL_DATA,
 				fill: false,
 				borderColor: "rgb(204, 0, 255)",
+				borderWidth: 2,
+				pointRadius: 0,
 				tension: 0.25,
 			},
 			{
@@ -256,6 +303,8 @@ const data = [
 				data: INITIAL_DATA,
 				fill: false,
 				borderColor: "rgb(184, 255, 51)",
+				borderWidth: 2,
+				pointRadius: 0,
 				tension: 0.25,
 			},
 		],

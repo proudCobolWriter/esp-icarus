@@ -86,10 +86,3 @@ button {
 button:hover {
 	transform: translateY(5px);
 }
-
-/* canvases */
-
-.chartjs-canvas {
-	width: 100% !important;
-	height: 100% !important;
-}

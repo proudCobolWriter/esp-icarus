@@ -832,8 +832,7 @@ String stringifyDocument(const JsonDocument &doc) {
 
 void emitData() {
   if (recordingStartMillis == 0) return;
-
-  Serial.printf("Sending out a packet sized about %d\n", measureJson(data) + 1);
+  
   updateDataDocument();
 
   ws.cleanupClients();

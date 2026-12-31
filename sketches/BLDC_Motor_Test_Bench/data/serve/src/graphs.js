@@ -2,12 +2,9 @@ import {
 	constructLabels,
 	formatTimeScale,
 	CANVAS_WINDOW_HISTORY,
-	CANVAS_WINDOW_STEP,
 } from "./utils.js";
 
-const INITIAL_DATA = constructLabels(
-	CANVAS_WINDOW_HISTORY / CANVAS_WINDOW_STEP,
-);
+const INITIAL_DATA = constructLabels(CANVAS_WINDOW_HISTORY);
 
 const charts = [
 	{

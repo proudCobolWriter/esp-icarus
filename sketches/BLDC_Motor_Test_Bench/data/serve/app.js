@@ -3,8 +3,10 @@ import { CANVAS_WINDOW_HISTORY, roundToNthDecimal } from "/src/utils.js";
 import uiInit from "/src/ui.js";
 
 import Socket from "/src/socket.js";
+import CSVRecorder from "./src/csvrecorder.js";
 
 const ws = new Socket("192.168.1.190");
+const csv = new CSVRecorder();
 
 const chartsMap = {
 	["thrust-vs-throttle-chart"]: null,
@@ -104,9 +106,7 @@ const generatePWMsignal = (telemetry) => {
 	}
 };
 
-uiInit(ws);
-
-ws.callback = (_, payload) => {
+const handleChartUpdate = (payload) => {
 	const telemetry = payload.telemetry;
 	const time = telemetry.timestamp / 1000.0;
 
@@ -162,4 +162,11 @@ ws.callback = (_, payload) => {
 	// Update all charts
 
 	updateCharts(time);
+};
+
+uiInit(ws, csv);
+
+ws.callback = (_, payload) => {
+	handleChartUpdate(payload);
+	csv.logData(payload);
 };

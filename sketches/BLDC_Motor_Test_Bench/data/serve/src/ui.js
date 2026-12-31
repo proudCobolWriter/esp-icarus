@@ -1,4 +1,6 @@
-function main(ws) {
+import { roundToNthDecimal } from "/src/utils.js";
+
+function main(ws, csv) {
 	const throttleform = document.querySelector("form:has(#input-throttle)");
 	const throttleinputbox = throttleform.firstElementChild;
 
@@ -97,6 +99,54 @@ function main(ws) {
 			throttleChange();
 		}
 	};
+
+	const startRecordingButton = document.getElementById("start-recording");
+	const endRecordingButton = document.getElementById("end-recording");
+	const downloadRecordingButton =
+		document.getElementById("download-recording");
+
+	const recordingLengthLabel = document.getElementById("recording-length");
+	const recordingSizeLabel = document.getElementById("recording-size");
+
+	let recordingButtonClicked = false;
+
+	startRecordingButton.onclick = () => {
+		if (recordingButtonClicked) return;
+
+		startRecordingButton.classList.remove("btn-active");
+		endRecordingButton.classList.add("btn-active");
+
+		recordingButtonClicked = true;
+
+		csv.startRecording();
+	};
+
+	endRecordingButton.onclick = () => {
+		if (!recordingButtonClicked) return;
+
+		startRecordingButton.classList.add("btn-active");
+		endRecordingButton.classList.remove("btn-active");
+
+		recordingButtonClicked = false;
+
+		csv.endRecording();
+	};
+
+	downloadRecordingButton.onclick = () => {
+		csv.download();
+	};
+
+	csv.callback = () => {
+		recordingSizeLabel.textContent = `${roundToNthDecimal(csv.getRecordingSize(), 1)} KB`;
+	};
+
+	setInterval(() => {
+		const length = csv.getRecordingLength();
+		const seconds = Math.floor(length % 60),
+			minutes = Math.floor(length / 60);
+
+		recordingLengthLabel.textContent = `${minutes < 10 ? "0" + minutes : minutes}:${seconds < 10 ? "0" + seconds : seconds}`;
+	}, 100);
 }
 
 export default main;

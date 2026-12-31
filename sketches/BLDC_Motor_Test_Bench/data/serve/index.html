@@ -11,7 +11,7 @@
 		<div id="main" class="container grid grid-cols-2 grid-row gap-10px">
 			<div
 				id="main-grid-header"
-				class="col-span-full flex items-center justify-center"
+				class="col-span-full flex items-center justify-center caret-transparent"
 			>
 				<h1>Test bench dashboard</h1>
 			</div>
@@ -61,6 +61,30 @@
 				class="chart-grid-item justify-items-center align-items-center"
 			>
 				<canvas id="temperature-chart" class="chartjs-canvas"></canvas>
+			</div>
+		</div>
+		<div
+			id="csv-export"
+			class="container flex justify-center align-items-center caret-transparent"
+		>
+			<div
+				id="csv-control"
+				class="container flex row justify-center align-items-center gap-sm"
+			>
+				<button id="start-recording" class="btn-active">
+					Start Recording
+				</button>
+				<button id="end-recording">End Recording</button>
+				<button id="download-recording" class="btn-active">
+					Download
+				</button>
+				<span> </span>
+				<p id="recording-length">00:00</p>
+				<span> | </span>
+				<p id="recording-size">0 KB</p>
+			</div>
+			<div id="footer-text" class="container">
+				<p>CSV export &bull; v1.0</p>
 			</div>
 		</div>
 		<script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js"></script>

@@ -186,6 +186,12 @@ void updateDataDocument() {
   telemetry["current"] = current;
   telemetry["efficiency"] = efficiency;
   telemetry["cellVoltage"] = cellVoltage;
+  
+  JsonObject pwm = data["telemetry"]["pwm"].to<JsonObject>();
+
+  pwm["idle"] = ESC_IDLE_THROTTLE_PULSE_WIDTH;
+  pwm["full"] = ESC_FULL_THROTTLE_PULSE_WIDTH;
+  pwm["frequency"] = ESC_FREQUENCY;
 }
 
 void initWiFi() {
@@ -832,7 +838,7 @@ String stringifyDocument(const JsonDocument &doc) {
 
 void emitData() {
   if (recordingStartMillis == 0) return;
-  
+
   updateDataDocument();
 
   ws.cleanupClients();

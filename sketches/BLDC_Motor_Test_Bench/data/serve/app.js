@@ -46,6 +46,47 @@ const updateCharts = (elapsed) => {
 	}
 };
 
+const generatePWMsignal = (telemetry) => {
+	// fake signal, for the looks
+	const chart = chartsMap["infrared-chart"];
+	const datasets = chart.data.datasets;
+	const ds = datasets.find((d) => d.label.startsWith("ESC PWM"));
+	if (!ds) return;
+
+	ds.data = [];
+
+	const bound_min = chart.options.scales.x.min,
+		bound_max = chart.options.scales.x.max;
+
+	const idle = telemetry.pwm.idle,
+		full = telemetry.pwm.full,
+		frequency = telemetry.pwm.frequency;
+
+	const throttle = telemetry.throttle;
+	const dutyCycleUs = (throttle / 100.0) * (full - idle) + idle;
+	const fullCycleUs = 1000000.0 / frequency;
+
+	const teeth = 6; // how many PWM cycles visible
+	const resolution = 256;
+	const highValue = 0.75,
+		lowValue = 0.25;
+
+	for (
+		let i = 0;
+		i < CANVAS_WINDOW_HISTORY + 1;
+		i += CANVAS_WINDOW_HISTORY / resolution
+	) {
+		const high =
+			((i + 5) % (CANVAS_WINDOW_HISTORY / teeth)) / 20 >
+			dutyCycleUs / fullCycleUs;
+
+		ds.data.push({
+			x: i + bound_min,
+			y: high ? lowValue : highValue,
+		});
+	}
+};
+
 uiInit(ws);
 
 ws.callback = (_, payload) => {
@@ -99,6 +140,7 @@ ws.callback = (_, payload) => {
 		time,
 		telemetry.temp,
 	);
+	generatePWMsignal(telemetry);
 
 	// Update all charts
 

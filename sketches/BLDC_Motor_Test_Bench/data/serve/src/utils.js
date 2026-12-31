@@ -34,8 +34,12 @@ export function constructLabels(n) {
 	}));
 }
 
-export function formatTimeScale(value) {
-	return `T${value < 0 ? "-" : "+"}${Math.abs(Math.round(value))}s`;
+export function formatTimeScale(rawSeconds) {
+	const value = Math.round(Math.abs(rawSeconds));
+	const seconds = Math.floor(value % 60),
+		minutes = Math.floor(value / 60);
+
+	return `T${rawSeconds < 0 ? "-" : "+"}${minutes == 0 ? "" : minutes + "m"}${seconds == 0 && minutes != 0 ? "" : seconds + "s"}`;
 }
 
 export function roundToNthDecimal(num, n) {

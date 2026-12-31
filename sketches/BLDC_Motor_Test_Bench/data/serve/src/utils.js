@@ -1,4 +1,5 @@
 export const CANVAS_WINDOW_HISTORY = 60; // in secs
+export const CANVAS_WINDOW_STEP_SIZE = 10;
 
 export const point = {
 	add: (chart, label, value) => {
@@ -34,7 +35,7 @@ export function constructLabels(n) {
 }
 
 export function formatTimeScale(value) {
-	return `T${value < 0 ? "-" : "+"}${Math.abs(value)}s`;
+	return `T${value < 0 ? "-" : "+"}${Math.abs(Math.round(value))}s`;
 }
 
 export function roundToNthDecimal(num, n) {
@@ -45,4 +46,8 @@ export function roundToNthDecimal(num, n) {
 export function countDecimals(num) {
 	const parts = num.toString().split(".");
 	return parts[1] ? parts[1].length : 0;
+}
+
+export function shallowCopy(array) {
+	return array?.map((element) => ({ ...element }));
 }

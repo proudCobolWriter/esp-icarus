@@ -1,5 +1,5 @@
 import { charts, data } from "/src/graphs.js";
-import { CANVAS_WINDOW_HISTORY, roundToNthDecimal } from "/src/utils.js";
+import { CANVAS_WINDOW_HISTORY } from "/src/utils.js";
 import uiInit from "/src/ui.js";
 
 import Socket from "/src/socket.js";
@@ -25,55 +25,82 @@ for (let i = 0; i < k.length; i++) {
 	chartsMap[k[i]] = instance;
 }
 
-const t0 = performance.now();
-const addXYPoint = (chart, dataset, y) => {
-	const elapsed = (performance.now() - t0) / 1000;
-
+const addXYPoint = (chart, dataset, x, y) => {
 	for (const ds of chart.data.datasets) {
 		if (!ds.label.startsWith(dataset)) continue;
 
-		ds.data.push({ x: elapsed, y });
+		ds.data.push({ x, y });
 
-		const cutoff = elapsed - CANVAS_WINDOW_HISTORY * 1.1;
+		const cutoff = x - CANVAS_WINDOW_HISTORY * 1.1;
 		while (ds.data.length > 2 && ds.data[1].x < cutoff) ds.data.shift();
 	}
+};
 
-	chart.options.scales.x.min = roundToNthDecimal(
-		elapsed - CANVAS_WINDOW_HISTORY,
-		1,
-	);
+const updateCharts = (elapsed) => {
+	for (const chart of Object.values(chartsMap)) {
+		if (!chart) continue;
 
-	chart.options.scales.x.max = roundToNthDecimal(elapsed, 1);
-
-	chart.update();
+		chart.options.scales.x.min = elapsed - CANVAS_WINDOW_HISTORY;
+		chart.options.scales.x.max = elapsed;
+		chart.update();
+	}
 };
 
 uiInit(ws);
 
 ws.callback = (_, payload) => {
 	const telemetry = payload.telemetry;
+	const time = telemetry.timestamp / 1000.0;
 
-	addXYPoint(chartsMap["thrust-vs-throttle-chart"], "Thrust", telemetry.mass);
+	// Propulsion command & thrust
+
+	addXYPoint(
+		chartsMap["thrust-vs-throttle-chart"],
+		"Thrust",
+		time,
+		telemetry.mass,
+	);
 	addXYPoint(
 		chartsMap["thrust-vs-throttle-chart"],
 		"Throttle",
+		time,
 		telemetry.throttle,
 	);
 
-	addXYPoint(chartsMap["energy-chart"], "Voltage", telemetry.voltage);
+	// Energy diagram
+
+	addXYPoint(chartsMap["energy-chart"], "Voltage", time, telemetry.voltage);
 	addXYPoint(
 		chartsMap["energy-chart"],
 		"Cell Voltage",
+		time,
 		telemetry.cellVoltage,
 	);
-	addXYPoint(chartsMap["energy-chart"], "Current", telemetry.current);
-	addXYPoint(chartsMap["energy-chart"], "Power", telemetry.power);
-	addXYPoint(chartsMap["energy-chart"], "Efficiency", telemetry.efficiency);
+	addXYPoint(chartsMap["energy-chart"], "Current", time, telemetry.current);
+	addXYPoint(chartsMap["energy-chart"], "Power", time, telemetry.power);
+	addXYPoint(
+		chartsMap["energy-chart"],
+		"Efficiency",
+		time,
+		telemetry.efficiency,
+	);
 
-	addXYPoint(chartsMap["infrared-chart"], "True Rotor RPM", telemetry.rpm);
+	// Rotor & thermal telemetry diagram
+
+	addXYPoint(
+		chartsMap["infrared-chart"],
+		"True Rotor RPM",
+		time,
+		telemetry.rpm,
+	);
 	addXYPoint(
 		chartsMap["infrared-chart"],
 		"Windings Temperature",
+		time,
 		telemetry.temp,
 	);
+
+	// Update all charts
+
+	updateCharts(time);
 };

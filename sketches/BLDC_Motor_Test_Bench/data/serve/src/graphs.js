@@ -1,7 +1,9 @@
 import {
+	CANVAS_WINDOW_HISTORY,
+	CANVAS_WINDOW_STEP_SIZE,
 	constructLabels,
 	formatTimeScale,
-	CANVAS_WINDOW_HISTORY,
+	shallowCopy,
 } from "./utils.js";
 
 const INITIAL_DATA = constructLabels(CANVAS_WINDOW_HISTORY);
@@ -35,6 +37,7 @@ const charts = [
 			scales: {
 				x: {
 					type: "linear",
+					bounds: "ticks",
 					min: -CANVAS_WINDOW_HISTORY,
 					max: 0,
 					title: {
@@ -42,6 +45,7 @@ const charts = [
 						text: "Time (s)",
 					},
 					ticks: {
+						stepSize: CANVAS_WINDOW_STEP_SIZE,
 						callback: formatTimeScale,
 					},
 				},
@@ -94,6 +98,7 @@ const charts = [
 			scales: {
 				x: {
 					type: "linear",
+					bounds: "ticks",
 					min: -CANVAS_WINDOW_HISTORY,
 					max: 0,
 					title: {
@@ -101,6 +106,7 @@ const charts = [
 						text: "Time (s)",
 					},
 					ticks: {
+						stepSize: CANVAS_WINDOW_STEP_SIZE,
 						callback: formatTimeScale,
 					},
 				},
@@ -175,6 +181,7 @@ const charts = [
 			scales: {
 				x: {
 					type: "linear",
+					bounds: "ticks",
 					min: -CANVAS_WINDOW_HISTORY,
 					max: 0,
 					title: {
@@ -182,6 +189,7 @@ const charts = [
 						text: "Time (s)",
 					},
 					ticks: {
+						stepSize: CANVAS_WINDOW_STEP_SIZE,
 						callback: formatTimeScale,
 					},
 				},
@@ -247,6 +255,7 @@ const charts = [
 			scales: {
 				x: {
 					type: "linear",
+					bounds: "ticks",
 					min: -CANVAS_WINDOW_HISTORY,
 					max: 0,
 					title: {
@@ -254,6 +263,7 @@ const charts = [
 						text: "Time (s)",
 					},
 					ticks: {
+						stepSize: CANVAS_WINDOW_STEP_SIZE,
 						callback: formatTimeScale,
 					},
 				},
@@ -298,7 +308,7 @@ const data = [
 		datasets: [
 			{
 				label: "Thrust",
-				data: INITIAL_DATA,
+				data: shallowCopy(INITIAL_DATA),
 				fill: false,
 				borderColor: "rgb(0, 157, 255)",
 				borderWidth: 2,
@@ -308,7 +318,7 @@ const data = [
 			},
 			{
 				label: "Throttle",
-				data: INITIAL_DATA,
+				data: shallowCopy(INITIAL_DATA),
 				fill: false,
 				borderColor: "rgb(255, 136, 0)",
 				borderWidth: 2,
@@ -322,7 +332,7 @@ const data = [
 		datasets: [
 			{
 				label: "Voltage",
-				data: INITIAL_DATA,
+				data: shallowCopy(INITIAL_DATA),
 				fill: false,
 				borderColor: "rgb(84, 84, 217)",
 				borderWidth: 2,
@@ -332,7 +342,7 @@ const data = [
 			},
 			{
 				label: "Cell Voltage",
-				data: INITIAL_DATA,
+				data: shallowCopy(INITIAL_DATA),
 				fill: false,
 				borderColor: "rgb(29, 200, 230)",
 				borderWidth: 2,
@@ -342,7 +352,7 @@ const data = [
 			},
 			{
 				label: "Current",
-				data: INITIAL_DATA,
+				data: shallowCopy(INITIAL_DATA),
 				fill: false,
 				borderColor: "rgb(255, 252, 50)",
 				borderWidth: 2,
@@ -352,7 +362,7 @@ const data = [
 			},
 			{
 				label: "Power",
-				data: INITIAL_DATA,
+				data: shallowCopy(INITIAL_DATA),
 				fill: false,
 				borderColor: "rgb(51, 30, 30)",
 				borderWidth: 2,
@@ -362,7 +372,7 @@ const data = [
 			},
 			{
 				label: "Efficiency",
-				data: INITIAL_DATA,
+				data: shallowCopy(INITIAL_DATA),
 				fill: false,
 				borderColor: "rgb(255, 0, 174)",
 				borderWidth: 2,
@@ -376,7 +386,7 @@ const data = [
 		datasets: [
 			{
 				label: "ESC PWM",
-				data: INITIAL_DATA,
+				data: shallowCopy(INITIAL_DATA),
 				fill: true,
 				borderColor: "rgb(0, 0, 0)",
 				borderWidth: 2,
@@ -386,7 +396,7 @@ const data = [
 			},
 			{
 				label: "True Rotor RPM",
-				data: INITIAL_DATA,
+				data: shallowCopy(INITIAL_DATA),
 				fill: false,
 				borderColor: "rgb(0, 255, 30)",
 				borderWidth: 2,
@@ -396,7 +406,7 @@ const data = [
 			},
 			{
 				label: "Windings Temperature",
-				data: INITIAL_DATA,
+				data: shallowCopy(INITIAL_DATA),
 				fill: false,
 				borderColor: "rgb(255, 136, 0)",
 				borderWidth: 2,
@@ -410,7 +420,7 @@ const data = [
 		datasets: [
 			{
 				label: "Acceleration",
-				data: INITIAL_DATA,
+				data: shallowCopy(INITIAL_DATA),
 				fill: false,
 				borderColor: "rgb(0, 0, 0)",
 				borderWidth: 2,
@@ -420,7 +430,7 @@ const data = [
 			},
 			{
 				label: "Air pressure",
-				data: INITIAL_DATA,
+				data: shallowCopy(INITIAL_DATA),
 				fill: false,
 				borderColor: "rgb(204, 0, 255)",
 				borderWidth: 2,
@@ -430,7 +440,7 @@ const data = [
 			},
 			{
 				label: "Air temperature",
-				data: INITIAL_DATA,
+				data: shallowCopy(INITIAL_DATA),
 				fill: false,
 				borderColor: "rgb(184, 255, 51)",
 				borderWidth: 2,

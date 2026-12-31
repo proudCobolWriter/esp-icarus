@@ -157,11 +157,12 @@ const handleChartUpdate = (payload) => {
 		time,
 		telemetry.temp,
 	);
-	generatePWMsignal(telemetry);
 
 	// Update all charts
 
 	updateCharts(time);
+
+	generatePWMsignal(telemetry);
 };
 
 uiInit(ws, csv);

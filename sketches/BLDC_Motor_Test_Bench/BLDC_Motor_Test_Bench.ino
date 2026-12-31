@@ -3,74 +3,85 @@
 
 #include <ESPAsyncWebServer.h>  // install the right library by user "ESP32Async"! Link is the following:
                                 // https://github.com/ESP32Async/ESPAsyncWebServer
+#include <ArduinoJson.h>
+#include <LittleFS.h>
 #include <WiFi.h>
 
 //>Sensors
 
-#include "MAX6675.h" // Rob Tillaart
-#include "HX711.h"   // Rob Tillaart
-#include "INA226.h"  // Rob Tillaart
-#include <LCD_I2C.h> // Blackhack
+#include "MAX6675.h"  // Rob Tillaart
+#include "HX711.h"    // Rob Tillaart
+#include "INA226.h"   // Rob Tillaart
+#include <LCD_I2C.h>  // Blackhack
 
 
 #include "Secrets.h"
 
 
+// MACRO-DEFINED CONSTANTS
+
+// #define PRINT_SENSOR_DATA
+
 // TYPED CONSTANTS
 
-constexpr bool     IGNORE_WIFI_EVENTS = true;
-constexpr uint16_t WEB_SERVER_PORT = 80;
+constexpr char     *FILES_DIR = "/serve/";
+constexpr char     *INDEX_PATH = "/serve/index.html";
+
+constexpr bool     IGNORE_WIFI_EVENTS = true;  // disable for debugging
+constexpr uint16_t WEB_SERVER_EMIT_INTERVAL = 1000; // in ms
+constexpr uint16_t WEB_SERVER_PORT = 80;   // default HTTP protocol port
 constexpr uint8_t  MAX_RETRIES = 5;
 
-constexpr uint8_t  LCD_SCREEN_REFRESH_RATE = 1; // how many times a second
+constexpr uint8_t  LCD_SCREEN_REFRESH_RATE = 1;  // how many times a second
 constexpr uint8_t  LCD_I2C_ADDR = 0x27;
 constexpr uint8_t  LCD_COLUMNS = 16;
 constexpr uint8_t  LCD_ROWS = 2;
 
-constexpr uint8_t  SPI_MISO_PIN = 19; // also labeled SO
-constexpr uint8_t  SPI_CLK_PIN  = 18; // also labeled SCK
-constexpr uint8_t  SPI_CS_PIN = 5; // sensor select pin
+constexpr uint8_t  SPI_MISO_PIN = 19;  // also labeled SO
+constexpr uint8_t  SPI_CLK_PIN = 18;   // also labeled SCK
+constexpr uint8_t  SPI_CS_PIN = 5;     // sensor select pin
 
 constexpr uint8_t  LOADCELL_DT_PIN = 17;
 constexpr uint8_t  LOADCELL_SCK_PIN = 16;
-constexpr float    LOADCELL_CAL_FACTOR = -417.0f; // value for a 5kg weighing scale, retrieved from the HX711_Load_Bar sketch
+constexpr float    LOADCELL_CAL_FACTOR = -417.0f;  // value for a 5kg weighing scale, retrieved from the HX711_Load_Bar sketch
 
 constexpr uint8_t  I2C_INA226_ADDRESS = 0x40;
-constexpr uint8_t  BATTERY_CELLS = 3; // type here the amount of cells IN SERIES (S) of the battery used
+constexpr uint8_t  BATTERY_CELLS = 3;  // type here the amount of cells IN SERIES (S) of the battery used
 constexpr float    INA226_MAX_CURRENT = 8.0f;
 constexpr float    INA226_SHUNT_RESISTANCE = 0.01f;
 
-constexpr uint8_t  TCRT_ANALOG_PIN = 33;
+constexpr uint8_t  TCRT_ANALOG_PIN = 33; // on the ESP32, when the WiFi is running ADC2 pins are locked and cannot be used reliably. Prefer ADC1 pins
 constexpr int16_t  TCRT_ANALOG_UPPER_THRESHOLD = 2200;
 constexpr int16_t  TCRT_ANALOG_LOWER_THRESHOLD = 1800;
-constexpr uint8_t  PROPELLER_BLADES_COUNT = 1; // I put tape on only one blade
-constexpr uint16_t ZERO_FALLBACK_RPM_INTERVAL = 2000;
+constexpr uint8_t  PROPELLER_BLADES_COUNT = 1;  // I put tape on only one blade
+constexpr uint16_t ZERO_FALLBACK_RPM_INTERVAL = 1000;
 
 constexpr uint16_t BUZZER_DEFAULT_FREQUENCY = 800;
 constexpr uint8_t  BUZZER_PWM_RESOLUTION = 8;
 constexpr uint8_t  BUZZER_PIN = 23;
 
-constexpr uint16_t ESC_FULL_THROTTLE_PULSE_WIDTH = 2000; // in microseconds
-constexpr uint16_t ESC_IDLE_THROTTLE_PULSE_WIDTH = 1000; // in microseconds
-constexpr uint16_t ESC_FREQUENCY = 50; // 20 ms
+constexpr uint16_t ESC_FULL_THROTTLE_PULSE_WIDTH = 2000;  // in microseconds
+constexpr uint16_t ESC_IDLE_THROTTLE_PULSE_WIDTH = 1000;  // in microseconds
+constexpr uint16_t ESC_FREQUENCY = 50;                    // 20 ms
 constexpr uint8_t  ESC_RESOLUTION = 16;
 constexpr uint8_t  ESC_PIN = 27;
 
 constexpr uint8_t  LED_RED_PIN = 26;
 constexpr uint8_t  LED_GREEN_PIN = 25;
 
-constexpr uint8_t INTERACT_BUTTON_PIN = 0; // GPIO0 should correspond to the BOOT button
-
-constexpr float    alpha = 0.2f;
+constexpr uint8_t  INTERACT_BUTTON_PIN = 0;  // GPIO0 should correspond to the BOOT button
 
 // INSTANTIATING
 
 AsyncWebServer server(WEB_SERVER_PORT);
+AsyncWebSocket ws("/ws");
 
 HX711 SCALE;
 MAX6675 TEMP(SPI_CS_PIN, SPI_MISO_PIN, SPI_CLK_PIN);
 LCD_I2C LCD(LCD_I2C_ADDR, LCD_COLUMNS, LCD_ROWS);
 INA226 INA(I2C_INA226_ADDRESS);
+
+JsonDocument data;
 
 // CUSTOM CHARS FOR THE LCD1602
 
@@ -82,6 +93,14 @@ bool propellerDetected = false;
 bool hasLastPass = false;
 
 uint32_t lastPropFlyoverTimestamp = 0;
+uint32_t recordingStartMillis = 0;
+
+float targetRpm = 0.0f;
+
+bool isReady = false;
+
+bool run_program = false;
+float throttle_command = 0.0f;
 
 volatile float rpm = 0.0f;
 volatile float temp = 0.0f;
@@ -89,18 +108,49 @@ volatile float mass = 0.0f;
 volatile float power = 0.0f;
 volatile float voltage = 0.0f;
 volatile float current = 0.0f;
+volatile float efficiency = 0.0f;
+volatile float cellVoltage = 0.0f;
 
 // TEST BENCH
 
 uint16_t usToDuty(uint16_t pulseWidth) {
-  float duty = 65536.0f * (pulseWidth / (1000000.0f / ESC_FREQUENCY));
-  if (duty >= 65535.0f) return 65535;
-  return (uint16_t)(duty + 0.5f); // rounds the value by truncation
+  const uint32_t period_us = 1000000 / ESC_FREQUENCY;
+  const uint32_t duty = (65536u * pulseWidth + period_us / 2u) / period_us;
+
+  if (duty > 65535u) return 65535u;
+  return static_cast<uint16_t>(duty);
+}
+
+constexpr uint16_t kEscSpanUs = ESC_FULL_THROTTLE_PULSE_WIDTH - ESC_IDLE_THROTTLE_PULSE_WIDTH;
+
+void commandPulseUs(uint16_t us) {
+  ledcWrite(ESC_PIN, usToDuty(us));
+}
+
+void commandThrust(float throttle) {
+  if (throttle < 0.0f) throttle = 0.0f;
+  if (throttle > 100.0f) throttle = 100.0f;
+
+  throttle_command = throttle;
+
+  float us_exact = ESC_IDLE_THROTTLE_PULSE_WIDTH + (throttle / 100.0f) * kEscSpanUs;
+  commandPulseUs(static_cast<uint16_t>(us_exact + 0.5f));
+}
+
+void commandThrust(uint16_t us) {
+  if (us < ESC_IDLE_THROTTLE_PULSE_WIDTH) us = ESC_IDLE_THROTTLE_PULSE_WIDTH;
+  if (us > ESC_FULL_THROTTLE_PULSE_WIDTH) us = ESC_FULL_THROTTLE_PULSE_WIDTH;
+
+  float percent = (kEscSpanUs > 0u) ? (static_cast<float>(us - ESC_IDLE_THROTTLE_PULSE_WIDTH) / kEscSpanUs) * 100.0f : 0.0f;
+
+  throttle_command = percent;
+
+  commandPulseUs(us);
 }
 
 void getNetworkInfo() {
   // comes from the sketch CLEAN_WEB_SERVER_Demo
-  
+
   if (WiFi.status() == WL_CONNECTED) {
     Serial.print(F("[*] Network information for "));
     Serial.println(SECRET_SSID);
@@ -120,6 +170,22 @@ void WiFiEventHandler(WiFiEvent_t event) {
   // comes from the sketch CLEAN_WEB_SERVER_Demo
 
   Serial.printf("Got Event: %d\n", event);
+}
+
+void updateDataDocument() {
+  JsonObject telemetry = data["telemetry"].to<JsonObject>();
+
+  telemetry["timestamp"] = millis() - recordingStartMillis;
+  telemetry["throttle"] = throttle_command;
+
+  telemetry["rpm"] = rpm;
+  telemetry["temp"] = temp;
+  telemetry["mass"] = mass;
+  telemetry["power"] = power;
+  telemetry["voltage"] = voltage;
+  telemetry["current"] = current;
+  telemetry["efficiency"] = efficiency;
+  telemetry["cellVoltage"] = cellVoltage;
 }
 
 void initWiFi() {
@@ -198,7 +264,7 @@ void initWiFi() {
   LCD.setCursor(0, 0);
   LCD.print(F("SUCCESS!"));
 
-  int8_t rssi = WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : -99; // -128 to 127 expected
+  int8_t rssi = WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : -99;  // -128 to 127 expected
   char rssiLine[17] = {};
   snprintf(rssiLine, sizeof(rssiLine), "RSSI: %ddBm", rssi);
 
@@ -213,8 +279,87 @@ void initWiFi() {
 void initWebServer() {
   server.begin();
   server.on("/", HTTP_GET, [](AsyncWebServerRequest *request) {
-    request->send(200, "text/plain", "Hello World");
+    if (LittleFS.exists(INDEX_PATH)) {
+      AsyncWebServerResponse *response = request->beginResponse(LittleFS, INDEX_PATH, "text/html");
+
+      if (response != nullptr) {
+        // uncomment the following if the actual files are gzipped (which you may agree is useful on MCUs like the ESP32)
+				// response->addHeader("Content-Encoding", "gzip");
+				response->addHeader("Content-Type", "text/html");
+				response->addHeader("Cache-Control", "no-cache");
+				request->send(response);
+				return;
+      } else {
+        Serial.println(F("Null pointer exception whilst handling client dashboard GET request"));
+      }
+    }
+
+    request->send(500, "text/plain", F("Internal Error: index file missing from LittleFS"));
+
+		Serial.println(F("Internal Error: index file missing from LittleFS"));
   });
+
+  AsyncStaticWebHandler &handler = server.serveStatic("/", LittleFS, FILES_DIR);
+  handler.setCacheControl("no-store");
+
+  server.onNotFound([](AsyncWebServerRequest *request) {
+    if (request->method() == HTTP_OPTIONS) {
+      AsyncWebServerResponse *response = request->beginResponse(200);
+      response->addHeader("Access-Control-Allow-Origin", "*");
+      response->addHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+      response->addHeader("Access-Control-Allow-Headers", "Content-Type");
+      response->addHeader("Access-Control-Max-Age", "7200");
+      request->send(response);
+      return;
+    }
+
+    request->send(404, "text/plain", "Page Not Found");
+  });
+}
+
+void onWSEvent(AsyncWebSocket *server, AsyncWebSocketClient *client, AwsEventType type, void *arg, uint8_t *data, size_t len) {
+  uint32_t clientId = client->id();
+
+  switch (type) {
+    case WS_EVT_CONNECT:
+      break;
+    case WS_EVT_DISCONNECT:
+      break;
+    case WS_EVT_DATA: {
+      if (!isReady) break;
+
+      AwsFrameInfo *info = (AwsFrameInfo *)arg;
+      if (info->opcode == WS_TEXT) {
+        data[len] = 0;
+
+        if (info->final && info->index == 0 && info->len == len) {
+          String message((char *)data, len);
+
+          if (message.startsWith("SET-THROTTLE:")) {
+            String payload = message.substring(13);
+            throttle_command = payload.toFloat();
+            run_program = throttle_command == -1;
+
+            if (throttle_command < 0.0f) {
+              throttle_command = 0.0f;
+            } else if (throttle_command > 100.0f) {
+              throttle_command = 100.0f;
+            }
+          }
+        }
+      }
+
+      break;
+    }
+    default:
+      break;
+  }
+}
+
+void initWebSocket() {
+  ws.textAll(F("ONLINE"));
+  ws.onEvent(onWSEvent);
+  server.addHandler(&ws);
 }
 
 void initLCD() {
@@ -263,8 +408,9 @@ void initMAX6675() {
 
 void initHX711() {
   SCALE.begin(LOADCELL_DT_PIN, LOADCELL_SCK_PIN);
-	SCALE.set_scale(LOADCELL_CAL_FACTOR);
-	SCALE.tare(10);  // gets rid of the initial enormous offset
+  SCALE.set_medavg_mode();
+  SCALE.set_scale(LOADCELL_CAL_FACTOR);
+  SCALE.tare(10);  // gets rid of the initial enormous offset
 
   bool ready = SCALE.wait_ready_timeout();
   if (!ready) {
@@ -280,7 +426,7 @@ void initHX711() {
 }
 
 void initINA226() {
-  Wire.begin();
+  // Wire.begin(); already called in initLCD()
 
   if (!INA.begin()) {
     Serial.println(F("INA226 unavailable"));
@@ -296,8 +442,15 @@ void initINA226() {
     return;
   }
 
+  INA.setAverage(INA226_64_SAMPLES);
+
+  INA.setBusVoltageConversionTime(INA226_1100_us);
+  INA.setShuntVoltageConversionTime(INA226_1100_us);
+
   voltage = INA.getBusVoltage();
   current = INA.getCurrent();
+  power = voltage * current;
+  cellVoltage = voltage / BATTERY_CELLS;
 
   xTaskCreatePinnedToCore(INA226Task, "INA226Task", 4096, NULL, 1, NULL, 0);
 }
@@ -324,7 +477,7 @@ void initLEDs() {
 
 void initESC() {
   ledcAttach(ESC_PIN, ESC_FREQUENCY, ESC_RESOLUTION);
-  ledcWrite(ESC_PIN, usToDuty(ESC_IDLE_THROTTLE_PULSE_WIDTH));
+  commandThrust(0.0f);
 }
 
 void initButton() {
@@ -371,6 +524,8 @@ void initSensors() {
   LCD.setCursor(0, 0);
   LCD.print(F(" SENSORS READY! "));
 
+  xTaskCreatePinnedToCore(EMIT_DATA_Task, "EMIT_DATA_Task", 4096, NULL, 1, NULL, 0);
+
   delay(1000);
 }
 
@@ -384,10 +539,13 @@ void MAX6675Task(void *parameter) {
 
     float currentValue = TEMP.getCelsius();
 
-    temp += alpha * (currentValue - temp);
+    temp += 0.6 * (currentValue - temp);
 
+    #ifdef PRINT_SENSOR_DATA
     Serial.printf("temp:%.2f\n", temp);
-    vTaskDelay(pdMS_TO_TICKS(10));//250));
+    #endif
+
+    vTaskDelay(pdMS_TO_TICKS(250));
   }
 }
 
@@ -401,9 +559,13 @@ void HX711Task(void *parameter) {
 
     float currentValue = SCALE.get_units();
 
-    mass += alpha * (currentValue - mass);
+    mass += 0.3 * (currentValue - mass);
+    efficiency = (power != 0) ? mass / power : 0;
 
+    #ifdef PRINT_SENSOR_DATA
     Serial.printf("mass:%.2f\n", mass);
+    #endif
+
     vTaskDelay(pdMS_TO_TICKS(10));
   }
 }
@@ -411,13 +573,15 @@ void HX711Task(void *parameter) {
 void INA226Task(void *parameter) {
   for (;;) {
     if (!INA.waitConversionReady(1000)) {
+      Wire.end();
+      Wire.begin();
       Serial.println("INA226 link severed...");
       return;
     }
 
     float currentVoltageValue = INA.getBusVoltage();
     float currentCurrentValue = INA.getCurrent();
-    
+
     int err = INA.getLastError();
     if (err != 0) {
       Serial.printf("INA226 error detected: %d\n", err);
@@ -425,11 +589,18 @@ void INA226Task(void *parameter) {
       return;
     }
 
-    voltage += alpha * (currentVoltageValue - voltage);
-    current += alpha * (currentCurrentValue - current);
+    voltage += 0.4 * (currentVoltageValue - voltage);
+    current += 0.4 * (currentCurrentValue - current);
+    power = voltage * current;
+    cellVoltage = voltage / BATTERY_CELLS;
 
+    #ifdef PRINT_SENSOR_DATA
     Serial.printf("voltage:%.2f\n", voltage);
     Serial.printf("current:%.2f\n", current);
+    Serial.printf("power:%.2f\n", power);
+    Serial.printf("cell_voltage:%.2f\n", cellVoltage);
+    #endif
+    
     vTaskDelay(pdMS_TO_TICKS(5));
   }
 }
@@ -446,8 +617,7 @@ void TCRT5000Task(void *parameter) {
       if (hasLastPass) {
         uint32_t delta = now - lastPropFlyoverTimestamp;
         if (delta > 0) {
-          float measuredRpm = (1000.0f / delta) / PROPELLER_BLADES_COUNT * 60.0f;
-          rpm += alpha * (measuredRpm - rpm);
+          targetRpm = (1000.0f / delta) / PROPELLER_BLADES_COUNT * 60.0f;
         }
       } else {
         hasLastPass = true;
@@ -456,13 +626,28 @@ void TCRT5000Task(void *parameter) {
       lastPropFlyoverTimestamp = now;
     }
 
-    if (now - lastPropFlyoverTimestamp > ZERO_FALLBACK_RPM_INTERVAL && rpm != 0.0f) {
-      rpm = 0.0f;
+    if (now - lastPropFlyoverTimestamp > ZERO_FALLBACK_RPM_INTERVAL && targetRpm != 0.0f) {
+      targetRpm = 0.0f;
       propellerDetected = false;
     }
 
+    rpm += 0.1f * (targetRpm - rpm);
+
+    if (rpm < 0.01f) rpm = 0.0f;
+
+    #ifdef PRINT_SENSOR_DATA
     Serial.printf("rpm:%.2f\n", rpm);
+    Serial.printf("analog_raw:%d\n", analogValue);
+    #endif
+
     vTaskDelay(pdMS_TO_TICKS(10));
+  }
+}
+
+void EMIT_DATA_Task(void *parameter) {
+  for (;;) {
+    emitData();
+    vTaskDelay(pdMS_TO_TICKS(WEB_SERVER_EMIT_INTERVAL));
   }
 }
 
@@ -471,10 +656,10 @@ bool waitButtonPressAndRelease(uint8_t pin, uint32_t timeoutMs = 0) {
 
   while (timeoutMs == 0 || (millis() - start) < timeoutMs) {
     if (digitalRead(pin) == LOW) {
-      delay(25); // debounce
+      delay(25);  // debounce
 
-      if (digitalRead(pin) == LOW) { // simple check to see if it's noise
-        while (digitalRead(pin) == LOW) delay(10); // waits till release
+      if (digitalRead(pin) == LOW) {                // simple check to see if it's noise
+        while (digitalRead(pin) == LOW) delay(10);  // waits till release
         return true;
       }
     }
@@ -504,8 +689,8 @@ void promptCalibrate() {
     if (delta <= 0) break;
 
     if (digitalRead(INTERACT_BUTTON_PIN) == LOW) {
-      delay(25); // debounce
-      if (digitalRead(INTERACT_BUTTON_PIN) == LOW) { // simple check to see if it's noise
+      delay(25);                                      // debounce
+      if (digitalRead(INTERACT_BUTTON_PIN) == LOW) {  // simple check to see if it's noise
         while (digitalRead(INTERACT_BUTTON_PIN) == LOW) delay(10);
         calibrate = true;
         break;
@@ -535,7 +720,7 @@ void promptCalibrate() {
 
     delay(5000);
 
-    ledcWrite(ESC_PIN, usToDuty(ESC_FULL_THROTTLE_PULSE_WIDTH));
+    commandThrust(100.0f);
 
     LCD.clear();
     LCD.setCursor(0, 0);
@@ -547,7 +732,7 @@ void promptCalibrate() {
 
     delay(5000);
 
-    ledcWrite(ESC_PIN, usToDuty(ESC_IDLE_THROTTLE_PULSE_WIDTH));
+    commandThrust(0.0f);
 
     LCD.clear();
     LCD.setCursor(0, 0);
@@ -568,9 +753,9 @@ void promptCalibrate() {
     beep();
 
     delay(2000);
-  }
 
-  runup();
+    runup();
+  }
 }
 
 void runup() {
@@ -594,26 +779,26 @@ void runup() {
   LCD.setCursor(0, 0);
   LCD.print(F("Current throttle"));
   LCD.setCursor(0, 1);
-  LCD.print(F("T: 0%"));
-  
+  LCD.print(F("T: 0.0%"));
+
   beep();
   delay(500);
 
   ledcWrite(BUZZER_PIN, 128);
   flickerLED();
-  toggleLED(true); // red
+  toggleLED(true);  // red
   ledcWrite(BUZZER_PIN, 0);
 
-  for (int i = ESC_IDLE_THROTTLE_PULSE_WIDTH; i <= ESC_FULL_THROTTLE_PULSE_WIDTH; i += 100) {
-    uint16_t dutyCycle = usToDuty(i);
-    float percent = (float)(i - ESC_IDLE_THROTTLE_PULSE_WIDTH) / (ESC_FULL_THROTTLE_PULSE_WIDTH - ESC_IDLE_THROTTLE_PULSE_WIDTH) * 100.0f + 0.5f;
+  for (uint16_t i = ESC_IDLE_THROTTLE_PULSE_WIDTH; i <= ESC_FULL_THROTTLE_PULSE_WIDTH; i += 100) {
+    uint16_t span = ESC_FULL_THROTTLE_PULSE_WIDTH - ESC_IDLE_THROTTLE_PULSE_WIDTH;
+    float percent = (span > 0) ? (float)(i - ESC_IDLE_THROTTLE_PULSE_WIDTH) / span * 100.0f : 0.0f;
 
-    ledcWrite(ESC_PIN, dutyCycle);
+    commandThrust(i);
 
-    Serial.printf("Throttle set to %d%%\n", percent);
+    Serial.printf("Throttle set to %.1f%%\n", percent);
 
     char line[17] = {};
-    snprintf(line, sizeof(line), "T: %d%%", percent);
+    snprintf(line, sizeof(line), "T: %.1f%%", percent);
 
     LCD.setCursor(0, 1);
     LCD.print(F("                "));
@@ -623,8 +808,8 @@ void runup() {
     delay(1000);
   }
 
-  ledcWrite(ESC_PIN, usToDuty(ESC_IDLE_THROTTLE_PULSE_WIDTH));
-  toggleLED(false); // green
+  commandThrust(0.0f);
+  toggleLED(false);  // green
   beep();
 
   LCD.clear();
@@ -638,18 +823,68 @@ void runup() {
   LCD.clear();
 }
 
+String stringifyDocument(const JsonDocument &doc) {
+	String jsonOutput;
+	jsonOutput.reserve(measureJson(doc) + 1);
+	serializeJson(doc, jsonOutput);
+	return jsonOutput;
+}
+
+void emitData() {
+  if (recordingStartMillis == 0) return;
+
+  Serial.printf("Sending out a packet sized about %d\n", measureJson(data) + 1);
+  updateDataDocument();
+
+  ws.cleanupClients();
+  ws.textAll("DATA:" + stringifyDocument(data));
+}
+
+void mountFS() {
+  if (!LittleFS.begin(true)) {
+		Serial.println(F("Failure while mounting LittleFS."));
+		return;
+	}
+
+	Serial.println(F("LittleFS mounted successfully!"));
+}
+
+void setupReady() {
+  isReady = true;
+  recordingStartMillis = millis();
+
+  LCD.clear();
+  LCD.setCursor(0, 0);
+  LCD.print(F("   TEST BENCH   "));
+  LCD.setCursor(0, 1);
+  LCD.print(F("     READY!     "));
+
+  Serial.println("Test bench is ready!");
+
+  delay(2000);
+
+  LCD.clear();
+}
+
 void setup() {
   Serial.begin(115200);
-  while (!Serial);
+  while (!Serial)
+    ;
+
+  mountFS();
 
   // Startup sequence
   initLCD();
   initWiFi();
   initWebServer();
+  initWebSocket();
   initSensors();
   promptCalibrate();
+  updateDataDocument();
+  setupReady();
 }
 
 void loop() {
-
+  commandThrust(throttle_command);
+  delay(100);
 }

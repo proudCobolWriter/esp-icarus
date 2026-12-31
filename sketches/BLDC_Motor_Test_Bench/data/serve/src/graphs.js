@@ -38,6 +38,8 @@ const charts = [
 			scales: {
 				x: {
 					type: "linear",
+					min: -CANVAS_WINDOW_HISTORY,
+					max: 0,
 					title: {
 						display: false,
 						text: "Time (s)",
@@ -48,7 +50,21 @@ const charts = [
 				},
 				y: {
 					min: 0,
+					max: 1000,
+					title: {
+						display: true,
+						text: "Thrust (g)",
+					},
+				},
+				percent: {
+					type: "linear",
+					min: 0,
 					max: 100,
+					position: "right",
+					title: {
+						display: true,
+						text: "Throttle (%)",
+					},
 				},
 			},
 		},
@@ -81,6 +97,8 @@ const charts = [
 			scales: {
 				x: {
 					type: "linear",
+					min: -CANVAS_WINDOW_HISTORY,
+					max: 0,
 					title: {
 						display: false,
 						text: "Time (s)",
@@ -89,9 +107,45 @@ const charts = [
 						callback: formatTimeScale,
 					},
 				},
-				y: {
+				voltage: {
+					type: "linear",
+					min: 0,
+					max: 12,
+					position: "left",
+					title: {
+						display: true,
+						text: "Voltage (V)",
+					},
+				},
+				current: {
+					type: "linear",
+					min: 0,
+					max: 20,
+					position: "right",
+					title: {
+						display: true,
+						text: "Current (A)",
+					},
+				},
+				power: {
+					type: "linear",
 					min: 0,
 					max: 100,
+					position: "left",
+					title: {
+						display: true,
+						text: "Power (W)",
+					},
+				},
+				efficiency: {
+					type: "linear",
+					min: 0,
+					max: 10,
+					position: "right",
+					title: {
+						display: true,
+						text: "Efficiency (g/W)",
+					},
 				},
 			},
 		},
@@ -124,6 +178,8 @@ const charts = [
 			scales: {
 				x: {
 					type: "linear",
+					min: -CANVAS_WINDOW_HISTORY,
+					max: 0,
 					title: {
 						display: false,
 						text: "Time (s)",
@@ -132,9 +188,36 @@ const charts = [
 						callback: formatTimeScale,
 					},
 				},
-				y: {
+				pwm: {
+					type: "linear",
 					min: 0,
-					max: 100,
+					max: 1,
+					position: "left",
+					title: {
+						display: false,
+						text: "",
+					},
+					display: false,
+				},
+				rpm: {
+					type: "linear",
+					min: 0,
+					// max: 100,
+					position: "right",
+					title: {
+						display: true,
+						text: "rotation/min",
+					},
+				},
+				temp: {
+					type: "linear",
+					min: 0,
+					//max: 50,
+					position: "left",
+					title: {
+						display: true,
+						text: "°C",
+					},
 				},
 			},
 		},
@@ -167,6 +250,8 @@ const charts = [
 			scales: {
 				x: {
 					type: "linear",
+					min: -CANVAS_WINDOW_HISTORY,
+					max: 0,
 					title: {
 						display: false,
 						text: "Time (s)",
@@ -175,9 +260,36 @@ const charts = [
 						callback: formatTimeScale,
 					},
 				},
-				y: {
+				accel: {
+					type: "linear",
+					min: 0.95,
+					max: 1.05,
+					position: "left",
+					title: {
+						display: true,
+						text: "g",
+					},
+					display: false,
+				},
+				pressure: {
+					type: "linear",
+					min: 960,
+					max: 1040,
+					position: "right",
+					title: {
+						display: true,
+						text: "hPa",
+					},
+				},
+				outside_temp: {
+					type: "linear",
 					min: 0,
-					max: 100,
+					max: 40,
+					position: "left",
+					title: {
+						display: true,
+						text: "°C",
+					},
 				},
 			},
 		},
@@ -188,62 +300,78 @@ const data = [
 	{
 		datasets: [
 			{
-				label: "Thrust (g)",
+				label: "Thrust",
 				data: INITIAL_DATA,
 				fill: false,
 				borderColor: "rgb(0, 157, 255)",
 				borderWidth: 2,
 				pointRadius: 0,
 				tension: 0.25,
+				yAxisID: "y",
 			},
 			{
-				label: "Throttle (%)",
+				label: "Throttle",
 				data: INITIAL_DATA,
 				fill: false,
 				borderColor: "rgb(255, 136, 0)",
 				borderWidth: 2,
 				pointRadius: 0,
 				tension: 0.25,
+				yAxisID: "percent",
 			},
 		],
 	},
 	{
 		datasets: [
 			{
-				label: "Voltage (V)",
+				label: "Voltage",
 				data: INITIAL_DATA,
 				fill: false,
 				borderColor: "rgb(84, 84, 217)",
 				borderWidth: 2,
 				pointRadius: 0,
 				tension: 0.25,
+				yAxisID: "voltage",
 			},
 			{
-				label: "Current (A)",
+				label: "Cell Voltage",
+				data: INITIAL_DATA,
+				fill: false,
+				borderColor: "rgb(29, 200, 230)",
+				borderWidth: 2,
+				pointRadius: 0,
+				tension: 0.25,
+				yAxisID: "voltage",
+			},
+			{
+				label: "Current",
 				data: INITIAL_DATA,
 				fill: false,
 				borderColor: "rgb(255, 252, 50)",
 				borderWidth: 2,
 				pointRadius: 0,
 				tension: 0.25,
+				yAxisID: "current",
 			},
 			{
-				label: "Power (W)",
+				label: "Power",
 				data: INITIAL_DATA,
 				fill: false,
 				borderColor: "rgb(51, 30, 30)",
 				borderWidth: 2,
 				pointRadius: 0,
 				tension: 0.25,
+				yAxisID: "power",
 			},
 			{
-				label: "Efficiency (g/W)",
+				label: "Efficiency",
 				data: INITIAL_DATA,
 				fill: false,
 				borderColor: "rgb(255, 0, 174)",
 				borderWidth: 2,
 				pointRadius: 0,
 				tension: 0.25,
+				yAxisID: "efficiency",
 			},
 		],
 	},
@@ -257,6 +385,7 @@ const data = [
 				borderWidth: 2,
 				pointRadius: 0,
 				stepped: true,
+				yAxisID: "pwm",
 			},
 			{
 				label: "True Rotor RPM",
@@ -266,46 +395,51 @@ const data = [
 				borderWidth: 2,
 				pointRadius: 0,
 				tension: 0.25,
+				yAxisID: "rpm",
 			},
 			{
-				label: "Windings Temperature (°C)",
+				label: "Windings Temperature",
 				data: INITIAL_DATA,
 				fill: false,
 				borderColor: "rgb(255, 136, 0)",
 				borderWidth: 2,
 				pointRadius: 0,
 				tension: 0.25,
+				yAxisID: "temp",
 			},
 		],
 	},
 	{
 		datasets: [
 			{
-				label: "Acceleration (g)",
+				label: "Acceleration",
 				data: INITIAL_DATA,
 				fill: false,
 				borderColor: "rgb(0, 0, 0)",
 				borderWidth: 2,
 				pointRadius: 0,
 				tension: 0.25,
+				yAxisID: "accel",
 			},
 			{
-				label: "Air pressure (hPa)",
+				label: "Air pressure",
 				data: INITIAL_DATA,
 				fill: false,
 				borderColor: "rgb(204, 0, 255)",
 				borderWidth: 2,
 				pointRadius: 0,
 				tension: 0.25,
+				yAxisID: "pressure",
 			},
 			{
-				label: "Air temperature (°C)",
+				label: "Air temperature",
 				data: INITIAL_DATA,
 				fill: false,
 				borderColor: "rgb(184, 255, 51)",
 				borderWidth: 2,
 				pointRadius: 0,
 				tension: 0.25,
+				yAxisID: "outside_temp",
 			},
 		],
 	},

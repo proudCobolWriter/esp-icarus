@@ -1,8 +1,10 @@
-function main() {
+function main(ws) {
 	const throttleform = document.querySelector("form:has(#input-throttle)");
 	const throttleinputbox = throttleform.firstElementChild;
 
 	const isNumerical = (str) => /^\d+$/.test(str);
+
+	let program = false;
 
 	const throttleChange = () => {
 		if (throttleinputbox.value === "") return;
@@ -10,6 +12,9 @@ function main() {
 		const num = parseInt(throttleinputbox.value);
 
 		console.log(`Throttle is now set to ${num}%`);
+		console.log(`Program is ${program ? "ON" : "OFF"}`);
+
+		ws.send("SET-THROTTLE", program ? -1 : num);
 	};
 
 	throttleinputbox.value = 0; // default value
@@ -69,6 +74,8 @@ function main() {
 			throttleinputbox.disabled = true;
 			throttleinputbox.value = 0;
 
+			program = false;
+
 			throttleChange();
 		}
 	};
@@ -84,6 +91,8 @@ function main() {
 			throttleinputbox.classList.add("input-inactive");
 			throttleinputbox.disabled = true;
 			throttleinputbox.value = 0;
+
+			program = true;
 
 			throttleChange();
 		}

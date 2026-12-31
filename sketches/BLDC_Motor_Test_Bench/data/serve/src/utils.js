@@ -1,5 +1,5 @@
 // in secs
-export const CANVAS_WINDOW_HISTORY = 10;
+export const CANVAS_WINDOW_HISTORY = 60;
 export const CANVAS_WINDOW_STEP = 0.1;
 
 export const point = {

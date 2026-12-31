@@ -3,6 +3,7 @@
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<link rel="icon" href="/favicon.ico?v=1" />
 		<title>Test bench</title>
 		<link href="style.css?v=1" rel="stylesheet" />
 	</head>
@@ -19,14 +20,24 @@
 				class="col-span-full flex items-center justify-center gap-md"
 			>
 				<button id="btn-ramp-up" class="btn-active">Ramp up</button>
-                <div class="container">
-                    <form>
-                        <input id="input-throttle" class="input-inactive" type="text" maxlength="3", size="2" disabled>
-                        <span>%</span>
-                    </form>
-                </div>
+				<div class="container">
+					<form>
+						<input
+							id="input-throttle"
+							class="input-inactive"
+							type="text"
+							maxlength="3"
+							,
+							size="2"
+							disabled
+						/>
+						<span>%</span>
+					</form>
+				</div>
 				<button id="btn-stop" class="">Stop</button>
-				<button id="btn-run-program" class="btn-active">Run program</button>
+				<button id="btn-run-program" class="btn-active">
+					Run program
+				</button>
 			</div>
 			<div
 				class="chart-grid-item justify-items-center align-items-center"

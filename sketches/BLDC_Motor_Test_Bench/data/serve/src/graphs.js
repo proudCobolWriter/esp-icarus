@@ -56,6 +56,9 @@ const charts = [
 						display: true,
 						text: "Thrust (g)",
 					},
+					grid: {
+						display: true,
+					},
 				},
 				percent: {
 					type: "linear",
@@ -65,6 +68,9 @@ const charts = [
 					title: {
 						display: true,
 						text: "Throttle (%)",
+					},
+					grid: {
+						display: false,
 					},
 				},
 			},
@@ -119,6 +125,9 @@ const charts = [
 						display: true,
 						text: "Voltage (V)",
 					},
+					grid: {
+						display: true,
+					},
 				},
 				current: {
 					type: "linear",
@@ -128,6 +137,9 @@ const charts = [
 					title: {
 						display: true,
 						text: "Current (A)",
+					},
+					grid: {
+						display: false,
 					},
 				},
 				power: {
@@ -139,6 +151,9 @@ const charts = [
 						display: true,
 						text: "Power (W)",
 					},
+					grid: {
+						display: false,
+					},
 				},
 				efficiency: {
 					type: "linear",
@@ -148,6 +163,9 @@ const charts = [
 					title: {
 						display: true,
 						text: "Efficiency (g/W)",
+					},
+					grid: {
+						display: false,
 					},
 				},
 			},
@@ -193,6 +211,30 @@ const charts = [
 						callback: formatTimeScale,
 					},
 				},
+				rpm: {
+					type: "linear",
+					min: 0,
+					position: "right",
+					title: {
+						display: true,
+						text: "rotation/min",
+					},
+					grid: {
+						display: true,
+					},
+				},
+				temp: {
+					type: "linear",
+					min: 0,
+					position: "left",
+					title: {
+						display: true,
+						text: "°C",
+					},
+					grid: {
+						display: false,
+					},
+				},
 				pwm: {
 					type: "linear",
 					min: 0,
@@ -203,25 +245,8 @@ const charts = [
 						text: "",
 					},
 					display: false,
-				},
-				rpm: {
-					type: "linear",
-					min: 0,
-					// max: 100,
-					position: "right",
-					title: {
-						display: true,
-						text: "rotation/min",
-					},
-				},
-				temp: {
-					type: "linear",
-					min: 0,
-					//max: 50,
-					position: "left",
-					title: {
-						display: true,
-						text: "°C",
+					grid: {
+						display: false,
 					},
 				},
 			},
@@ -277,25 +302,40 @@ const charts = [
 						text: "g",
 					},
 					display: false,
+					grid: {
+						display: false,
+					},
 				},
 				pressure: {
 					type: "linear",
 					min: 960,
 					max: 1040,
+					ticks: {
+						stepSize: 20,
+					},
 					position: "right",
 					title: {
 						display: true,
 						text: "hPa",
+					},
+					grid: {
+						display: false,
 					},
 				},
 				outside_temp: {
 					type: "linear",
 					min: 0,
 					max: 40,
+					ticks: {
+						stepSize: 10,
+					},
 					position: "left",
 					title: {
 						display: true,
 						text: "°C",
+					},
+					grid: {
+						display: true,
 					},
 				},
 			},
@@ -385,16 +425,7 @@ const data = [
 	{
 		datasets: [
 			{
-				label: "ESC PWM",
-				data: shallowCopy(INITIAL_DATA),
-				fill: true,
-				borderColor: "rgb(0, 0, 0)",
-				borderWidth: 2,
-				pointRadius: 0,
-				stepped: true,
-				yAxisID: "pwm",
-			},
-			{
+				order: 0,
 				label: "True Rotor RPM",
 				data: shallowCopy(INITIAL_DATA),
 				fill: false,
@@ -405,6 +436,7 @@ const data = [
 				yAxisID: "rpm",
 			},
 			{
+				order: 1,
 				label: "Windings Temperature",
 				data: shallowCopy(INITIAL_DATA),
 				fill: false,
@@ -413,6 +445,18 @@ const data = [
 				pointRadius: 0,
 				tension: 0.25,
 				yAxisID: "temp",
+			},
+			{
+				order: 2,
+				label: "ESC PWM",
+				data: shallowCopy(INITIAL_DATA),
+				fill: true,
+				borderColor: "rgba(0, 0, 0, 0.5)",
+				backgroundColor: "rgba(0, 0, 0, 0.05)",
+				borderWidth: 2,
+				pointRadius: 0,
+				stepped: true,
+				yAxisID: "pwm",
 			},
 		],
 	},

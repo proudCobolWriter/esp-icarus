@@ -1,5 +1,5 @@
 import { charts, data } from "/src/graphs.js";
-import { CANVAS_WINDOW_HISTORY } from "/src/utils.js";
+import { CANVAS_WINDOW_HISTORY, roundToNthDecimal } from "/src/utils.js";
 import uiInit from "/src/ui.js";
 
 import Socket from "/src/socket.js";
@@ -64,26 +64,43 @@ const generatePWMsignal = (telemetry) => {
 
 	const throttle = telemetry.throttle;
 	const dutyCycleUs = (throttle / 100.0) * (full - idle) + idle;
-	const fullCycleUs = 1000000.0 / frequency;
+	const fullCycleUs = 1000000.0 / frequency / 5; // dividing to make it more visible but it's less true to reality
 
 	const teeth = 6; // how many PWM cycles visible
-	const resolution = 256;
+	const resolution = 250;
 	const highValue = 0.75,
 		lowValue = 0.25;
+
+	const size = CANVAS_WINDOW_HISTORY / teeth;
+
+	let lastState = 0; // 0 for low, 1 for high
+	let isEdge = false;
 
 	for (
 		let i = 0;
 		i < CANVAS_WINDOW_HISTORY + 1;
 		i += CANVAS_WINDOW_HISTORY / resolution
 	) {
-		const high =
-			((i + 5) % (CANVAS_WINDOW_HISTORY / teeth)) / 20 >
-			dutyCycleUs / fullCycleUs;
+		const progress = roundToNthDecimal(((i + 5) % size) / size, 2);
+		const threshold = dutyCycleUs / fullCycleUs;
+		const isLow = progress > threshold;
 
-		ds.data.push({
-			x: i + bound_min,
-			y: high ? lowValue : highValue,
-		});
+		if (
+			isLow != lastState ||
+			i + CANVAS_WINDOW_HISTORY / resolution >= CANVAS_WINDOW_HISTORY + 1
+		) {
+			isEdge = true;
+		}
+
+		if (isEdge) {
+			ds.data.push({
+				x: i + bound_min,
+				y: isLow ? lowValue : highValue,
+			});
+			isEdge = false;
+		}
+
+		lastState = isLow;
 	}
 };
 

@@ -5,7 +5,7 @@ import uiInit from "/src/ui.js";
 import Socket from "/src/socket.js";
 import CSVRecorder from "./src/csvrecorder.js";
 
-const ws = new Socket("192.168.1.190");
+const ws = new Socket();
 const csv = new CSVRecorder();
 
 const chartsMap = {
@@ -165,9 +165,42 @@ const handleChartUpdate = (payload) => {
 	generatePWMsignal(telemetry);
 };
 
-uiInit(ws, csv);
+const [setProgram, setArmStateLabel] = uiInit(ws, csv);
 
-ws.callback = (_, payload) => {
-	handleChartUpdate(payload);
-	csv.logData(payload);
+ws.callback = (type, payload) => {
+	switch (type) {
+		case "DATA": {
+			handleChartUpdate(payload);
+			csv.logData(payload);
+		}
+		case "PROGRAM-STATUS": {
+			// avoids illegal payloads
+			const isStarting = payload === "STARTING";
+			const isEnding = payload === "ENDING";
+			if (isStarting == isEnding) return;
+
+			const isProgramRunning = isStarting;
+
+			console.log(`Program is ${isStarting ? "starting" : "ending"}...`);
+
+			setProgram(isProgramRunning);
+		}
+		case "ARMING-STATE": {
+			// avoids illegal payloads
+			const isArming = payload === "ARMING",
+				isArmed = payload === "ARMED",
+				isDisarmed = payload === "DISARMED";
+
+			if (isArming && !isArmed && !isDisarmed) {
+				console.log("Test bench is arming");
+				setArmStateLabel("ARMING");
+			} else if (isArmed && !isDisarmed && !isArming) {
+				console.log("Test bench is armed");
+				setArmStateLabel("ARMED");
+			} else if (isDisarmed && !isArmed && !isArming) {
+				console.log("Test bench is disarmed");
+				setArmStateLabel("DISARMED");
+			}
+		}
+	}
 };

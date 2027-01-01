@@ -11,12 +11,12 @@
 // not really necessary --> constexpr uint8_t TCRT_DIGITAL_PIN = 27;
 constexpr uint8_t TCRT_ANALOG_PIN = 33;
 
-constexpr int16_t ANALOG_UPPER_THRESHOLD = 2200;
-constexpr int16_t ANALOG_LOWER_THRESHOLD = 1800;
+constexpr int16_t ANALOG_UPPER_THRESHOLD = 4000;
+constexpr int16_t ANALOG_LOWER_THRESHOLD = 3600;
 
 constexpr uint8_t PROPELLER_BLADES_COUNT = 1; // I put tape on only one blade
 
-constexpr uint16_t SCREEN_UPDATE_INTERVAL = 500;
+constexpr uint16_t SCREEN_UPDATE_INTERVAL = 100;
 constexpr uint16_t ZERO_FALLBACK_RPM_INTERVAL = 2000;
 
 // INSTANTIATING

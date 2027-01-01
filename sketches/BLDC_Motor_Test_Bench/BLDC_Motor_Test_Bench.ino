@@ -43,18 +43,20 @@ constexpr uint8_t  SPI_CS_PIN = 5;     // sensor select pin
 
 constexpr uint8_t  LOADCELL_DT_PIN = 17;
 constexpr uint8_t  LOADCELL_SCK_PIN = 16;
-constexpr float    LOADCELL_CAL_FACTOR = -417.0f;  // value for a 5kg weighing scale, retrieved from the HX711_Load_Bar sketch
+constexpr float    LOADCELL_CAL_FACTOR = 417.0f;  // value for a 5kg weighing scale, retrieved from the HX711_Load_Bar sketch
+constexpr bool     LOADCELL_INVERT_MASS = false;
 
-constexpr uint8_t  I2C_INA226_ADDRESS = 0x40;
 constexpr uint8_t  BATTERY_CELLS = 3;  // type here the amount of cells IN SERIES (S) of the battery used
+constexpr uint8_t  PROPELLER_BLADES_COUNT = 3;  // I put tape on only one blade (EDIT: it now works without tape somewhat reliably, polycarbonate seems to have turned suddenly opaque in the infrared spectrum...)
+
+constexpr uint8_t  INA226_I2C_ADDRESS = 0x40;
 constexpr float    INA226_MAX_CURRENT = 8.0f;
 constexpr float    INA226_SHUNT_RESISTANCE = 0.01f;
 
 constexpr uint8_t  TCRT_ANALOG_PIN = 33; // on the ESP32, when the WiFi is running ADC2 pins are locked and cannot be used reliably. Prefer ADC1 pins
-constexpr int16_t  TCRT_ANALOG_UPPER_THRESHOLD = 2200;
-constexpr int16_t  TCRT_ANALOG_LOWER_THRESHOLD = 1800;
-constexpr uint8_t  PROPELLER_BLADES_COUNT = 1;  // I put tape on only one blade
-constexpr uint16_t ZERO_FALLBACK_RPM_INTERVAL = 1000;
+constexpr int16_t  TCRT_ANALOG_UPPER_THRESHOLD = 3400;
+constexpr int16_t  TCRT_ANALOG_LOWER_THRESHOLD = 3200;
+constexpr uint16_t TCRT_ZERO_FALLBACK_RPM_INTERVAL = 2000;
 
 constexpr uint16_t BUZZER_DEFAULT_FREQUENCY = 800;
 constexpr uint8_t  BUZZER_PWM_RESOLUTION = 8;
@@ -71,6 +73,10 @@ constexpr uint8_t  LED_GREEN_PIN = 25;
 
 constexpr uint8_t  INTERACT_BUTTON_PIN = 0;  // GPIO0 should correspond to the BOOT button
 
+constexpr uint16_t TEST_BENCH_DISARM_COOLDOWN = 10000;
+constexpr uint16_t TEST_BENCH_ARM_DURATION = 5000;
+constexpr uint16_t TEST_BENCH_CURRENT_EMERGENCY_CUTOFF = 10; // in amps, over-current guard
+
 // INSTANTIATING
 
 AsyncWebServer server(WEB_SERVER_PORT);
@@ -79,7 +85,7 @@ AsyncWebSocket ws("/ws");
 HX711 SCALE;
 MAX6675 TEMP(SPI_CS_PIN, SPI_MISO_PIN, SPI_CLK_PIN);
 LCD_I2C LCD(LCD_I2C_ADDR, LCD_COLUMNS, LCD_ROWS);
-INA226 INA(I2C_INA226_ADDRESS);
+INA226 INA(INA226_I2C_ADDRESS);
 
 JsonDocument data;
 
@@ -87,20 +93,34 @@ JsonDocument data;
 
 uint8_t degree[8] = { 0b00110, 0b01001, 0b01001, 0b00110, 0, 0, 0, 0 };
 
+// TASK HANDLES
+
+TaskHandle_t MAX6675TaskHandle = NULL;
+TaskHandle_t HX711TaskHandle = NULL;
+TaskHandle_t INA226TaskHandle = NULL;
+TaskHandle_t TCRT5000TaskHandle = NULL;
+TaskHandle_t EMIT_DATA_TaskHandle = NULL;
+TaskHandle_t LoopHandle = NULL;
+
 // STATES
 
-bool propellerDetected = false;
 bool hasLastPass = false;
+bool propellerDetected = false;
 
-uint32_t lastPropFlyoverTimestamp = 0;
 uint32_t recordingStartMillis = 0;
+uint32_t lastPropFlyoverTimestamp = 0;
+uint32_t lastThrottleChangeTimestamp = 0;
 
 float targetRpm = 0.0f;
 
 bool isReady = false;
+bool shouldRunProgram = false;
 
-bool run_program = false;
-float throttle_command = 0.0f;
+bool armed = false;
+bool arming = false;
+
+float throttleCommand = 0.0f;
+float lastThrottleCommand = 0.0f;
 
 volatile float rpm = 0.0f;
 volatile float temp = 0.0f;
@@ -131,7 +151,12 @@ void commandThrust(float throttle) {
   if (throttle < 0.0f) throttle = 0.0f;
   if (throttle > 100.0f) throttle = 100.0f;
 
-  throttle_command = throttle;
+  if (lastThrottleCommand != throttle) {
+    lastThrottleChangeTimestamp = millis();
+  }
+
+  throttleCommand = throttle;
+  lastThrottleCommand = throttleCommand;
 
   float us_exact = ESC_IDLE_THROTTLE_PULSE_WIDTH + (throttle / 100.0f) * kEscSpanUs;
   commandPulseUs(static_cast<uint16_t>(us_exact + 0.5f));
@@ -141,9 +166,14 @@ void commandThrust(uint16_t us) {
   if (us < ESC_IDLE_THROTTLE_PULSE_WIDTH) us = ESC_IDLE_THROTTLE_PULSE_WIDTH;
   if (us > ESC_FULL_THROTTLE_PULSE_WIDTH) us = ESC_FULL_THROTTLE_PULSE_WIDTH;
 
-  float percent = (kEscSpanUs > 0u) ? (static_cast<float>(us - ESC_IDLE_THROTTLE_PULSE_WIDTH) / kEscSpanUs) * 100.0f : 0.0f;
+  float throttle = (kEscSpanUs > 0u) ? (static_cast<float>(us - ESC_IDLE_THROTTLE_PULSE_WIDTH) / kEscSpanUs) * 100.0f : 0.0f;
 
-  throttle_command = percent;
+  if (lastThrottleCommand != throttle) {
+    lastThrottleChangeTimestamp = millis();
+  }
+
+  throttleCommand = throttle;
+  lastThrottleCommand = throttleCommand;
 
   commandPulseUs(us);
 }
@@ -176,7 +206,7 @@ void updateDataDocument() {
   JsonObject telemetry = data["telemetry"].to<JsonObject>();
 
   telemetry["timestamp"] = millis() - recordingStartMillis;
-  telemetry["throttle"] = throttle_command;
+  telemetry["throttle"] = throttleCommand;
 
   telemetry["rpm"] = rpm;
   telemetry["temp"] = temp;
@@ -328,8 +358,26 @@ void onWSEvent(AsyncWebSocket *server, AsyncWebSocketClient *client, AwsEventTyp
 
   switch (type) {
     case WS_EVT_CONNECT:
+      Serial.println("Client connected.");
+
+      if (arming) {
+        client->text(F("ARMING-STATE:ARMING"));
+      } else if (armed) {
+        client->text(F("ARMING-STATE:ARMED"));
+      } else {
+        client->text(F("ARMING-STATE:DISARMED"));
+      }
+
+      if (shouldRunProgram) {
+        client->text("PROGRAM-STATUS:STARTING");
+      } else {
+        client->text("PROGRAM-STATUS:ENDING");
+      }
+      
       break;
     case WS_EVT_DISCONNECT:
+      Serial.println("Client disconnected.");
+
       break;
     case WS_EVT_DATA: {
       if (!isReady) break;
@@ -343,14 +391,66 @@ void onWSEvent(AsyncWebSocket *server, AsyncWebSocketClient *client, AwsEventTyp
 
           if (message.startsWith("SET-THROTTLE:")) {
             String payload = message.substring(13);
-            throttle_command = payload.toFloat();
-            run_program = throttle_command == -1;
 
-            if (throttle_command < 0.0f) {
-              throttle_command = 0.0f;
-            } else if (throttle_command > 100.0f) {
-              throttle_command = 100.0f;
+            const float rcvd_command = payload.toFloat();
+
+            if (shouldRunProgram && rcvd_command == 0.0f) {
+              shouldRunProgram = false;
+              
+              commandThrust(0.0f);
+              Serial.println("Program aborting...");
+
+              break;
+            } else if (shouldRunProgram && rcvd_command != 0.0f) {
+              Serial.println("Cannot interfer with the program's own throttle control!");
+              break;
             }
+
+            if (rcvd_command < 0.0f) {
+              commandThrust(0.0f);
+
+              Serial.println("Received out of bound throttle command, setting throttle to IDLE");
+            } else if (rcvd_command > 100.0f) {
+              if (lastThrottleCommand != 100.0f) {
+                lastThrottleChangeTimestamp = millis();
+              }
+
+              lastThrottleCommand = throttleCommand;
+              throttleCommand = 100.0f;
+
+              Serial.println("Received out of bound throttle command, setting throttle to FULL");
+            } else {
+              if (rcvd_command == 0.0f) {
+                commandThrust(0.0f);
+              } else {
+                if (lastThrottleCommand != rcvd_command) {
+                  lastThrottleChangeTimestamp = millis();
+                }
+
+                lastThrottleCommand = throttleCommand;
+                throttleCommand = rcvd_command;
+              }
+
+              commandThrust(rcvd_command);
+
+              Serial.printf("Received nominal throttle command, setting throttle to %.2f%%\n", rcvd_command);
+            }
+          } else if (message.startsWith("SET-PROGRAM:")) {
+            String payload = message.substring(12);
+
+            bool isOn = payload == "ON";
+            bool isOff = payload == "OFF";
+
+            if (isOn == isOff) break;
+
+            if (isOn == shouldRunProgram) {
+              Serial.printf("The program is already %s...\n", isOn ? "ON" : "OFF");
+              break;
+            }
+
+            shouldRunProgram = isOn;
+
+            if (isOff) commandThrust(0.0f);
           }
         }
       }
@@ -409,7 +509,7 @@ void initMAX6675() {
 
   temp = TEMP.getCelsius();
 
-  xTaskCreatePinnedToCore(MAX6675Task, "MAX6675Task", 4096, NULL, 1, NULL, 0);
+  xTaskCreatePinnedToCore(MAX6675Task, "MAX6675Task", 4096, NULL, 0, &MAX6675TaskHandle, tskNO_AFFINITY);
 }
 
 void initHX711() {
@@ -427,8 +527,9 @@ void initHX711() {
   Serial.println(F("HX711 available"));
 
   mass = SCALE.get_units();
+  if (LOADCELL_INVERT_MASS) mass *= -1;
 
-  xTaskCreatePinnedToCore(HX711Task, "HX711Task", 4096, NULL, 1, NULL, 0);
+  xTaskCreatePinnedToCore(HX711Task, "HX711Task", 4096, NULL, 0, &HX711TaskHandle, tskNO_AFFINITY);
 }
 
 void initINA226() {
@@ -458,11 +559,11 @@ void initINA226() {
   power = voltage * current;
   cellVoltage = voltage / BATTERY_CELLS;
 
-  xTaskCreatePinnedToCore(INA226Task, "INA226Task", 4096, NULL, 1, NULL, 0);
+  xTaskCreatePinnedToCore(INA226Task, "INA226Task", 4096, NULL, 0, &INA226TaskHandle, tskNO_AFFINITY);
 }
 
 void initTCRT5000() {
-  xTaskCreatePinnedToCore(TCRT5000Task, "TCRT5000Task", 4096, NULL, 1, NULL, 0);
+  xTaskCreatePinnedToCore(TCRT5000Task, "TCRT5000Task", 4096, NULL, 0, &TCRT5000TaskHandle, tskNO_AFFINITY);
 }
 
 void initBuzzer() {
@@ -530,7 +631,7 @@ void initSensors() {
   LCD.setCursor(0, 0);
   LCD.print(F(" SENSORS READY! "));
 
-  xTaskCreatePinnedToCore(EMIT_DATA_Task, "EMIT_DATA_Task", 4096, NULL, 1, NULL, 0);
+  xTaskCreatePinnedToCore(EMIT_DATA_Task, "EMIT_DATA_Task", 4096, NULL, 0, &EMIT_DATA_TaskHandle, tskNO_AFFINITY);
 
   delay(1000);
 }
@@ -564,6 +665,7 @@ void HX711Task(void *parameter) {
     }
 
     float currentValue = SCALE.get_units();
+    if (LOADCELL_INVERT_MASS) currentValue *= -1;
 
     mass += 0.3 * (currentValue - mass);
     efficiency = (power != 0) ? mass / power : 0;
@@ -600,6 +702,33 @@ void INA226Task(void *parameter) {
     power = voltage * current;
     cellVoltage = voltage / BATTERY_CELLS;
 
+    if (currentCurrentValue >= TEST_BENCH_CURRENT_EMERGENCY_CUTOFF) {
+      Serial.println("ABORTING... OVER-CURRENT DETECTED!");
+
+      if (MAX6675TaskHandle != NULL) vTaskDelete(MAX6675TaskHandle);
+      if (HX711TaskHandle != NULL) vTaskDelete(HX711TaskHandle);
+      if (TCRT5000TaskHandle != NULL) vTaskDelete(TCRT5000TaskHandle);
+      if (EMIT_DATA_TaskHandle != NULL) vTaskDelete(EMIT_DATA_TaskHandle);
+      if (LoopHandle != NULL) vTaskDelete(LoopHandle);
+
+      ledcWrite(ESC_PIN, 0);
+      Serial.println(ledcDetach(ESC_PIN));
+
+      LCD.clear();
+      LCD.setCursor(0, 0);
+      LCD.print(F(" EMERGENCY STOP "));
+      LCD.setCursor(0, 1);
+      LCD.print(F("  OVER-CURRENT  "));
+
+      ws.closeAll();
+      server.end();
+      WiFi.disconnect(true);
+      WiFi.mode(WIFI_OFF);
+
+      vTaskDelete(NULL);
+      return;
+    }
+
     #ifdef PRINT_SENSOR_DATA
     Serial.printf("voltage:%.2f\n", voltage);
     Serial.printf("current:%.2f\n", current);
@@ -632,12 +761,14 @@ void TCRT5000Task(void *parameter) {
       lastPropFlyoverTimestamp = now;
     }
 
-    if (now - lastPropFlyoverTimestamp > ZERO_FALLBACK_RPM_INTERVAL && targetRpm != 0.0f) {
+    if (now - lastPropFlyoverTimestamp > TCRT_ZERO_FALLBACK_RPM_INTERVAL && targetRpm != 0.0f) {
       targetRpm = 0.0f;
+      hasLastPass = false;
       propellerDetected = false;
+      lastPropFlyoverTimestamp = 0;
     }
 
-    rpm += 0.1f * (targetRpm - rpm);
+    rpm += 0.01f * (targetRpm - rpm); // roughly tau equals to 100ms
 
     if (rpm < 0.01f) rpm = 0.0f;
 
@@ -646,7 +777,7 @@ void TCRT5000Task(void *parameter) {
     Serial.printf("analog_raw:%d\n", analogValue);
     #endif
 
-    vTaskDelay(pdMS_TO_TICKS(10));
+    vTaskDelay(pdMS_TO_TICKS(1));
   }
 }
 
@@ -829,6 +960,23 @@ void runup() {
   LCD.clear();
 }
 
+void runProgram() {
+  ws.textAll(F("PROGRAM-STATUS:STARTING"));
+
+  constexpr uint32_t RAMPUP_PHASE_DURATION_MS = 60000;
+  constexpr uint32_t DELAY_MS = 100;
+
+  for (float throttle = 0.0f; throttle <= 100.0f && shouldRunProgram; throttle += 100.0f / (RAMPUP_PHASE_DURATION_MS / DELAY_MS)) {
+    commandThrust(throttle);
+    delay(DELAY_MS);
+  }
+
+  commandThrust(0.0f);
+
+  shouldRunProgram = false;
+  ws.textAll(F("PROGRAM-STATUS:ENDING"));
+}
+
 String stringifyDocument(const JsonDocument &doc) {
 	String jsonOutput;
 	jsonOutput.reserve(measureJson(doc) + 1);
@@ -887,9 +1035,51 @@ void setup() {
   promptCalibrate();
   updateDataDocument();
   setupReady();
+
+  LoopHandle = xTaskGetHandle("loopTask");
 }
 
 void loop() {
-  commandThrust(throttle_command);
+  const bool nonIdleCommand = throttleCommand != 0.0f || shouldRunProgram;
+  const uint32_t timeSinceLastCommand = millis() - lastThrottleChangeTimestamp;
+
+  if (!armed && nonIdleCommand) {
+    arming = true;
+
+    ws.textAll(F("ARMING-STATE:ARMING"));
+
+    toggleLED(true);
+    beep();
+
+    delay(500);
+
+    ledcWrite(BUZZER_PIN, 128);
+    flickerLED(TEST_BENCH_ARM_DURATION / 100 / 2, 100);
+    ledcWrite(BUZZER_PIN, 0);
+    toggleLED(true);
+
+    armed = true;
+    arming = false;
+
+    ws.textAll(F("ARMING-STATE:ARMED"));
+  } else if (armed && timeSinceLastCommand > TEST_BENCH_DISARM_COOLDOWN && !nonIdleCommand) {
+    armed = false;
+
+    ws.textAll(F("ARMING-STATE:DISARMED"));
+
+    toggleLED(false);
+    beep();
+
+    delay(500);
+  }
+
+  if (armed) {
+    if (shouldRunProgram) {
+      runProgram();
+    } else {
+      commandThrust(throttleCommand);
+    }
+  }
+
   delay(100);
 }

@@ -6,7 +6,7 @@ function main(ws, csv) {
 
 	const isNumerical = (str) => /^\d+$/.test(str);
 
-	let program = false;
+	let programRequested = false;
 
 	const throttleChange = () => {
 		if (throttleinputbox.value === "") return;
@@ -14,9 +14,13 @@ function main(ws, csv) {
 		const num = parseInt(throttleinputbox.value);
 
 		console.log(`Throttle is now set to ${num}%`);
-		console.log(`Program is ${program ? "ON" : "OFF"}`);
+		console.log(`Program is ${programRequested ? "ON" : "OFF"}`);
 
-		ws.send("SET-THROTTLE", program ? -1 : num);
+		if (programRequested) {
+			ws.send("SET-PROGRAM", "ON");
+		} else {
+			ws.send("SET-THROTTLE", num);
+		}
 	};
 
 	throttleinputbox.value = 0; // default value
@@ -43,58 +47,61 @@ function main(ws, csv) {
 		throttleChange();
 	});
 
-	const button1 = document.getElementById("btn-ramp-up"),
-		button2 = document.getElementById("btn-stop"),
-		button3 = document.getElementById("btn-run-program");
+	const rampUpButton = document.getElementById("btn-ramp-up"),
+		stopButton = document.getElementById("btn-stop"),
+		programButton = document.getElementById("btn-run-program");
 
 	let state = 0; // 0 for stopped, 1 for manual, 2 for program
 
-	button1.onclick = () => {
+	rampUpButton.onclick = () => {
 		if (state === 0) {
 			state = 1;
 
-			button1.classList.remove("btn-active");
-			button3.classList.remove("btn-active");
-			button2.classList.add("btn-active");
+			rampUpButton.classList.remove("btn-active");
+			stopButton.classList.add("btn-active");
+			programButton.classList.remove("btn-active");
 
 			throttleinputbox.classList.remove("input-inactive");
 			throttleinputbox.disabled = false;
+			throttleinputbox.value = 0;
+
+			programRequested = false;
 
 			throttleChange();
 		}
 	};
 
-	button2.onclick = () => {
+	stopButton.onclick = () => {
 		if (state !== 0) {
 			state = 0;
 
-			button1.classList.add("btn-active");
-			button3.classList.add("btn-active");
-			button2.classList.remove("btn-active");
+			rampUpButton.classList.add("btn-active");
+			stopButton.classList.remove("btn-active");
+			programButton.classList.add("btn-active");
 
 			throttleinputbox.classList.add("input-inactive");
 			throttleinputbox.disabled = true;
 			throttleinputbox.value = 0;
 
-			program = false;
+			programRequested = false;
 
 			throttleChange();
 		}
 	};
 
-	button3.onclick = () => {
+	programButton.onclick = () => {
 		if (state === 0) {
 			state = 2;
 
-			button1.classList.remove("btn-active");
-			button3.classList.remove("btn-active");
-			button2.classList.add("btn-active");
+			rampUpButton.classList.remove("btn-active");
+			stopButton.classList.add("btn-active");
+			programButton.classList.remove("btn-active");
 
 			throttleinputbox.classList.add("input-inactive");
 			throttleinputbox.disabled = true;
 			throttleinputbox.value = 0;
 
-			program = true;
+			programRequested = true;
 
 			throttleChange();
 		}
@@ -147,6 +154,52 @@ function main(ws, csv) {
 
 		recordingLengthLabel.textContent = `${minutes < 10 ? "0" + minutes : minutes}:${seconds < 10 ? "0" + seconds : seconds}`;
 	}, 100);
+
+	return [
+		(isProgramRunning) => {
+			state = isProgramRunning ? 2 : 0;
+
+			if (isProgramRunning) {
+				rampUpButton.classList.remove("btn-active");
+				stopButton.classList.add("btn-active");
+				programButton.classList.remove("btn-active");
+
+				throttleinputbox.classList.add("input-inactive");
+				throttleinputbox.disabled = true;
+				throttleinputbox.value = 0;
+			} else {
+				rampUpButton.classList.add("btn-active");
+				stopButton.classList.remove("btn-active");
+				programButton.classList.add("btn-active");
+
+				throttleinputbox.classList.remove("input-inactive");
+				throttleinputbox.disabled = true;
+				throttleinputbox.value = 0;
+			}
+
+			programRequested = isProgramRunning;
+		},
+		(state) => {
+			const label = document.getElementById("arm-state-label");
+			if (!label) return;
+
+			label.innerHTML = `<u>${state}</u>`;
+
+			if (state === "DISARMED") {
+				label.classList.add("green-text");
+				label.classList.remove("orange-text");
+				label.classList.remove("red-text");
+			} else if (state === "ARMING") {
+				label.classList.remove("green-text");
+				label.classList.add("orange-text");
+				label.classList.remove("red-text");
+			} else if (state === "ARMED") {
+				label.classList.remove("green-text");
+				label.classList.remove("orange-text");
+				label.classList.add("red-text");
+			}
+		},
+	];
 }
 
 export default main;

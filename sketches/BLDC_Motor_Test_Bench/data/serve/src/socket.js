@@ -52,21 +52,27 @@ class Socket {
 	}
 
 	onMessage(event) {
+		if (!this.callback) return;
+
 		const raw = event.data;
+		const separatorIndex = raw.indexOf(":");
+		const type = raw.slice(0, separatorIndex);
+		const payload = raw.slice(separatorIndex + 1);
 
-		try {
-			const separatorIndex = raw.indexOf(":");
-			const type = raw.slice(0, separatorIndex);
-			const payload = raw.slice(separatorIndex + 1);
+		if (type === "DATA") {
+			let parsed = {};
 
-			if (type === "DATA") {
-				const parsed = JSON.parse(payload);
-
-				this.callback?.(type, parsed);
+			try {
+				parsed = JSON.parse(payload);
+			} catch (err) {
+				console.error("Error parsing JSON packet:", err);
 			}
-		} catch (err) {
-			console.error("Error parsing JSON packet:", err);
+
+			this.callback(type, parsed);
+			return;
 		}
+
+		this.callback(type, payload);
 	}
 
 	close() {
